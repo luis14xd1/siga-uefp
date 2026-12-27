@@ -288,7 +288,7 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
       </div>
 
       {/* Documento Oficial Imprimible */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 print-container">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 print-container official-paper">
         {loading ? (
           <div className="py-16 text-center text-sm text-slate-500">Generando documento oficial MINEDUC...</div>
         ) : reportType === 'matriz' && matrizData && config ? (

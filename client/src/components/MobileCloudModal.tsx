@@ -169,7 +169,7 @@ export const MobileCloudModal: React.FC<MobileCloudModalProps> = ({
                 <img
                   src={info.qr_data_url}
                   alt="QR Acceso Móvil SIGA-UEFP"
-                  className="w-48 h-48 rounded-xl border-4 border-white shadow-md bg-white"
+                  className="w-48 h-48 rounded-xl border-4 border-white shadow-md bg-white qr-preserve-light"
                 />
               ) : (
                 <div className="w-48 h-48 rounded-xl bg-slate-200 animate-pulse" />

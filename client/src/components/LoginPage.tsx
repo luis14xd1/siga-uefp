@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Lock, UserCheck, ArrowRight, Scale, BookOpenCheck, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Lock, UserCheck, ArrowRight, Scale, BookOpenCheck, AlertTriangle, Sun, Moon } from 'lucide-react';
 import { apiFetch, setToken } from '../lib/api';
+import { ThemeMode } from '../lib/theme';
 import { User } from '../types';
 
 interface LoginPageProps {
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onLogin: (user: User) => void;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ theme, onToggleTheme, onLogin }) => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -108,7 +111,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
         </div>
 
         {/* Panel de Acceso Derecho (Sin modo demo) */}
-        <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-12">
+        <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-12 relative">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="absolute top-5 right-5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-navy-900 shadow-sm hover:bg-slate-50 transition"
+            title={theme === 'dark' ? 'Cambiar a modo claro' : 'Activar modo oscuro'}
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <span>Modo Claro</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-navy-700" />
+                <span>Modo Oscuro</span>
+              </>
+            )}
+          </button>
           <div className="w-full max-w-md">
             <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-7 sm:p-9">
               <div className="flex items-center gap-2.5 mb-2">

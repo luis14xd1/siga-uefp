@@ -27,11 +27,12 @@ import { NavSection } from '../components/Layout';
 import { StatusPill } from '../components/Badge';
 
 interface DashboardPageProps {
+  isDark?: boolean;
   onNavigate: (sec: NavSection) => void;
   onOpenStudent: (id: number) => void;
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate, onOpenStudent }) => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({ isDark = false, onNavigate, onOpenStudent }) => {
   const [trimestre, setTrimestre] = useState<string>('');
   const [jornada, setJornada] = useState<string>('TODAS');
   const [data, setData] = useState<any>(null);
@@ -222,21 +223,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate, onOpen
                   <AreaChart data={data.tendencia_diaria}>
                     <defs>
                       <linearGradient id="asistGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1d5fa7" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#1d5fa7" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor={isDark ? '#38bdf8' : '#1d5fa7'} stopOpacity={0.32} />
+                        <stop offset="95%" stopColor={isDark ? '#38bdf8' : '#1d5fa7'} stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="fecha_corta" tick={{ fontSize: 11 }} />
-                    <YAxis domain={[70, 100]} tick={{ fontSize: 11 }} unit="%" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#243552' : '#e2e8f0'} />
+                    <XAxis dataKey="fecha_corta" tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }} stroke={isDark ? '#334a6e' : '#cbd5e1'} />
+                    <YAxis domain={[70, 100]} tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }} stroke={isDark ? '#334a6e' : '#cbd5e1'} unit="%" />
                     <Tooltip
+                      contentStyle={
+                        isDark
+                          ? { backgroundColor: '#0f1b30', borderColor: '#334a6e', borderRadius: 12, color: '#f1f5f9' }
+                          : { borderRadius: 12 }
+                      }
+                      labelStyle={isDark ? { color: '#93c5fd', fontWeight: 700 } : undefined}
+                      itemStyle={isDark ? { color: '#f1f5f9' } : undefined}
                       formatter={(val: any) => [`${val}%`, 'Asistencia Efectiva']}
                       labelFormatter={(l) => `Fecha: ${l}`}
                     />
                     <Area
                       type="monotone"
                       dataKey="pct_asistencia"
-                      stroke="#1d5fa7"
+                      stroke={isDark ? '#38bdf8' : '#1d5fa7'}
                       strokeWidth={2.5}
                       fill="url(#asistGrad)"
                     />
@@ -257,18 +265,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate, onOpen
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.por_curso} layout="vertical" margin={{ left: 6, right: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis type="number" tick={{ fontSize: 11 }} />
-                    <YAxis dataKey="nombre" type="category" width={116} interval={0} tick={{ fontSize: 10 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#243552' : '#e2e8f0'} />
+                    <XAxis type="number" tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }} stroke={isDark ? '#334a6e' : '#cbd5e1'} />
+                    <YAxis dataKey="nombre" type="category" width={116} interval={0} tick={{ fontSize: 10, fill: isDark ? '#cbd5e1' : '#334155' }} stroke={isDark ? '#334a6e' : '#cbd5e1'} />
                     <Tooltip
+                      contentStyle={
+                        isDark
+                          ? { backgroundColor: '#0f1b30', borderColor: '#334a6e', borderRadius: 12, color: '#f1f5f9' }
+                          : { borderRadius: 12 }
+                      }
+                      labelStyle={isDark ? { color: '#93c5fd', fontWeight: 700 } : undefined}
+                      itemStyle={isDark ? { color: '#f1f5f9' } : undefined}
                       labelFormatter={(_label, payload) =>
                         payload?.[0]?.payload?.nombre_completo || _label
                       }
                     />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="faltas_injustificadas" name="Faltas Injust." fill="#dc2626" radius={[0, 4, 4, 0]} />
-                    <Bar dataKey="atrasos" name="Atrasos" fill="#d97706" radius={[0, 4, 4, 0]} />
-                    <Bar dataKey="fugas" name="Fugas" fill="#7e22ce" radius={[0, 4, 4, 0]} />
+                    <Legend wrapperStyle={{ fontSize: 11, color: isDark ? '#cbd5e1' : '#334155' }} />
+                    <Bar dataKey="faltas_injustificadas" name="Faltas Injust." fill={isDark ? '#f43f5e' : '#dc2626'} radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="atrasos" name="Atrasos" fill={isDark ? '#f59e0b' : '#d97706'} radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="fugas" name="Fugas" fill={isDark ? '#a855f7' : '#7e22ce'} radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

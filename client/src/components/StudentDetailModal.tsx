@@ -504,7 +504,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                   <Printer className="w-4 h-4" /> Imprimir / Guardar PDF
                 </button>
               </div>
-              <div className="border border-slate-300 rounded-xl p-6 bg-white font-serif text-sm leading-relaxed">
+              <div className="border border-slate-300 rounded-xl p-6 bg-white font-serif text-sm leading-relaxed official-paper">
                 <OfficialHeader
                   config={config}
                   tituloDocumento="Notificación y Citación Oficial al Representante Legal"

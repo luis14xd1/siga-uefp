@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-[#f4f6fa] text-slate-900 font-sans;
+    @apply bg-[#f4f6fa] text-slate-900 font-sans dark:bg-[#0b1220] dark:text-slate-100;
   }
 
   .tabular-nums {
@@ -32,6 +32,263 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+/* =========================================================================
+   MODO OSCURO INSTITUCIONAL SIGA-UEFP (solo pantalla; nunca altera impresos A4)
+   ========================================================================= */
+@media screen {
+  html.dark ::-webkit-scrollbar-track {
+    background: #0d1626;
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #2b3c57;
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #3f5578;
+  }
+
+  /* Lienzo principal y contenedores blancos */
+  html.dark .bg-\[\#f4f6fa\] {
+    background-color: #0b1220 !important;
+  }
+  html.dark .bg-white:not(.official-paper):not(.official-paper *):not(.qr-preserve-light),
+  html.dark .bg-white\/95:not(.official-paper):not(.official-paper *) {
+    background-color: #111c30 !important;
+  }
+  html.dark .bg-white\/80:not(.official-paper):not(.official-paper *),
+  html.dark .bg-white\/70:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(15, 25, 44, 0.86) !important;
+  }
+
+  /* Superficies secundarias y filas alternas */
+  html.dark .bg-slate-50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-slate-50\/70:not(.official-paper):not(.official-paper *),
+  html.dark .hover\:bg-slate-50:not(.official-paper):not(.official-paper *):hover,
+  html.dark .hover\:bg-slate-50\/70:not(.official-paper):not(.official-paper *):hover,
+  html.dark .hover\:bg-slate-50\/60:not(.official-paper):not(.official-paper *):hover {
+    background-color: #16233a !important;
+  }
+  html.dark .bg-slate-100:not(.official-paper):not(.official-paper *),
+  html.dark .bg-slate-100\/80:not(.official-paper):not(.official-paper *),
+  html.dark .hover\:bg-slate-100:not(.official-paper):not(.official-paper *):hover,
+  html.dark .hover\:bg-slate-200:not(.official-paper):not(.official-paper *):hover {
+    background-color: #1c2c47 !important;
+  }
+  html.dark .bg-slate-200:not(.official-paper):not(.official-paper *) {
+    background-color: #243656 !important;
+  }
+
+  /* Bordes y divisores */
+  html.dark .border-slate-100:not(.official-paper):not(.official-paper *),
+  html.dark .divide-slate-100:not(.official-paper):not(.official-paper *) > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1d2c46 !important;
+  }
+  html.dark .border-slate-200:not(.official-paper):not(.official-paper *),
+  html.dark .divide-slate-200:not(.official-paper):not(.official-paper *) > :not([hidden]) ~ :not([hidden]) {
+    border-color: #243552 !important;
+  }
+  html.dark .border-slate-300:not(.official-paper):not(.official-paper *),
+  html.dark .hover\:border-slate-300:not(.official-paper):not(.official-paper *):hover {
+    border-color: #334a6e !important;
+  }
+
+  /* Jerarquía tipográfica */
+  html.dark .text-navy-900:not(.official-paper):not(.official-paper *),
+  html.dark .text-slate-900:not(.official-paper):not(.official-paper *) {
+    color: #f1f5f9 !important;
+  }
+  html.dark .text-slate-800:not(.official-paper):not(.official-paper *) {
+    color: #e2e8f0 !important;
+  }
+  html.dark .text-slate-700:not(.official-paper):not(.official-paper *) {
+    color: #cbd5e1 !important;
+  }
+  html.dark .text-slate-600:not(.official-paper):not(.official-paper *) {
+    color: #94a3b8 !important;
+  }
+  html.dark .text-slate-500:not(.official-paper):not(.official-paper *) {
+    color: #8ea1bd !important;
+  }
+  html.dark .text-slate-400:not(.official-paper):not(.official-paper *) {
+    color: #64748b !important;
+  }
+  html.dark .text-navy-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-navy-700:not(.official-paper):not(.official-paper *),
+  html.dark .text-navy-600:not(.official-paper):not(.official-paper *) {
+    color: #7dd3fc !important;
+  }
+
+  /* Botones y paneles institucionales Navy dentro de modo oscuro */
+  html.dark button.bg-navy-900:not(.official-paper):not(.official-paper *),
+  html.dark a.bg-navy-900:not(.official-paper):not(.official-paper *) {
+    background-color: #1d5fa7 !important;
+    border-color: #2e76c4 !important;
+    color: #ffffff !important;
+  }
+  html.dark button.bg-navy-900:not(.official-paper):not(.official-paper *):hover,
+  html.dark a.bg-navy-900:not(.official-paper):not(.official-paper *):hover {
+    background-color: #256ec0 !important;
+  }
+
+  /* Superficies semánticas suaves (Navy, Emerald, Amber, Rose, Sky, Purple, Orange, Teal) */
+  html.dark .bg-navy-50:not(.official-paper):not(.official-paper *),
+  html.dark .hover\:bg-navy-50:not(.official-paper):not(.official-paper *):hover,
+  html.dark .hover\:bg-navy-100:not(.official-paper):not(.official-paper *):hover {
+    background-color: rgba(29, 95, 167, 0.22) !important;
+  }
+  html.dark .border-navy-200:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(85, 135, 192, 0.42) !important;
+  }
+
+  html.dark .bg-emerald-50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-emerald-50\/70:not(.official-paper):not(.official-paper *),
+  html.dark .hover\:bg-emerald-100:not(.official-paper):not(.official-paper *):hover {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+  }
+  html.dark .bg-emerald-100:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(16, 185, 129, 0.22) !important;
+  }
+  html.dark .border-emerald-200:not(.official-paper):not(.official-paper *),
+  html.dark .border-emerald-300:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(52, 211, 153, 0.35) !important;
+  }
+  html.dark .text-emerald-700:not(.official-paper):not(.official-paper *),
+  html.dark .text-emerald-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-emerald-900:not(.official-paper):not(.official-paper *),
+  html.dark .text-emerald-950:not(.official-paper):not(.official-paper *) {
+    color: #6ee7b7 !important;
+  }
+
+  html.dark .bg-amber-50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-amber-50\/40:not(.official-paper):not(.official-paper *),
+  html.dark .bg-amber-50\/30:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+  }
+  html.dark .bg-amber-100:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(245, 158, 11, 0.22) !important;
+  }
+  html.dark .border-amber-200:not(.official-paper):not(.official-paper *),
+  html.dark .border-amber-300:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(251, 191, 36, 0.35) !important;
+  }
+  html.dark .text-amber-700:not(.official-paper):not(.official-paper *),
+  html.dark .text-amber-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-amber-900:not(.official-paper):not(.official-paper *),
+  html.dark .text-amber-950:not(.official-paper):not(.official-paper *) {
+    color: #fcd34d !important;
+  }
+
+  html.dark .bg-rose-50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-rose-50\/40:not(.official-paper):not(.official-paper *),
+  html.dark .bg-rose-50\/30:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(244, 63, 94, 0.15) !important;
+  }
+  html.dark .bg-rose-100:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(244, 63, 94, 0.24) !important;
+  }
+  html.dark .border-rose-200:not(.official-paper):not(.official-paper *),
+  html.dark .border-rose-300:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(251, 113, 133, 0.38) !important;
+  }
+  html.dark .text-rose-600:not(.official-paper):not(.official-paper *),
+  html.dark .text-rose-700:not(.official-paper):not(.official-paper *),
+  html.dark .text-rose-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-rose-900:not(.official-paper):not(.official-paper *),
+  html.dark .text-rose-950:not(.official-paper):not(.official-paper *) {
+    color: #fda4af !important;
+  }
+
+  html.dark .bg-sky-50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-sky-50\/70:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(14, 165, 233, 0.15) !important;
+  }
+  html.dark .bg-sky-100:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(14, 165, 233, 0.22) !important;
+  }
+  html.dark .border-sky-200:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(56, 189, 248, 0.36) !important;
+  }
+  html.dark .text-sky-700:not(.official-paper):not(.official-paper *),
+  html.dark .text-sky-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-sky-900:not(.official-paper):not(.official-paper *),
+  html.dark .text-sky-950:not(.official-paper):not(.official-paper *) {
+    color: #7dd3fc !important;
+  }
+
+  html.dark .bg-purple-50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-purple-50\/70:not(.official-paper):not(.official-paper *),
+  html.dark .bg-purple-50\/50:not(.official-paper):not(.official-paper *),
+  html.dark .bg-purple-50\/40:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(168, 85, 247, 0.16) !important;
+  }
+  html.dark .bg-purple-100:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(168, 85, 247, 0.24) !important;
+  }
+  html.dark .border-purple-200:not(.official-paper):not(.official-paper *),
+  html.dark .border-purple-300:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(192, 132, 252, 0.38) !important;
+  }
+  html.dark .text-purple-700:not(.official-paper):not(.official-paper *),
+  html.dark .text-purple-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-purple-900:not(.official-paper):not(.official-paper *),
+  html.dark .text-purple-950:not(.official-paper):not(.official-paper *) {
+    color: #d8b4fe !important;
+  }
+
+  html.dark .bg-orange-50:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(249, 115, 22, 0.16) !important;
+  }
+  html.dark .border-orange-200:not(.official-paper):not(.official-paper *),
+  html.dark .border-orange-300:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(251, 146, 60, 0.38) !important;
+  }
+  html.dark .text-orange-600:not(.official-paper):not(.official-paper *),
+  html.dark .text-orange-800:not(.official-paper):not(.official-paper *),
+  html.dark .text-orange-950:not(.official-paper):not(.official-paper *) {
+    color: #fdba74 !important;
+  }
+
+  html.dark .bg-teal-50:not(.official-paper):not(.official-paper *) {
+    background-color: rgba(20, 184, 166, 0.15) !important;
+  }
+  html.dark .border-teal-200:not(.official-paper):not(.official-paper *) {
+    border-color: rgba(45, 212, 191, 0.35) !important;
+  }
+  html.dark .text-teal-700:not(.official-paper):not(.official-paper *) {
+    color: #5eead4 !important;
+  }
+
+  /* Controles de formulario en modo oscuro */
+  html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.official-paper *),
+  html.dark select:not(.official-paper *),
+  html.dark textarea:not(.official-paper *) {
+    background-color: #0d1627 !important;
+    color: #f1f5f9 !important;
+    border-color: #2f4364 !important;
+  }
+  html.dark input:disabled:not(.official-paper *),
+  html.dark select:disabled:not(.official-paper *),
+  html.dark textarea:disabled:not(.official-paper *) {
+    background-color: #132037 !important;
+    color: #94a3b8 !important;
+  }
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #64748b !important;
+  }
+  html.dark select option {
+    background-color: #0f1b30;
+    color: #f1f5f9;
+  }
+
+  /* Hoja oficial A4 MINEDUC siempre nítida en papel blanco con texto oscuro */
+  html.dark .official-paper {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #334155 !important;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
 }
 
 /* Reglas oficiales de impresión A4 para reportes MINEDUC */

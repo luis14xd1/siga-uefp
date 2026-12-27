@@ -608,7 +608,7 @@ export const JustificacionesPage: React.FC<JustificacionesPageProps> = ({ user, 
                 <Printer className="w-4 h-4" /> Imprimir / PDF
               </button>
             </div>
-            <div className="border border-slate-300 rounded-xl p-6 bg-white font-serif text-sm leading-relaxed">
+            <div className="border border-slate-300 rounded-xl p-6 bg-white font-serif text-sm leading-relaxed official-paper">
               <OfficialHeader
                 config={config}
                 tituloDocumento="Resolución de Justificación de Inasistencia Estudiantil"

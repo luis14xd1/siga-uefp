@@ -18,9 +18,12 @@ import {
   UserCog,
   Maximize2,
   Minimize2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { InstitucionConfig, User } from '../types';
 import { ROL_LABELS } from '../lib/format';
+import { ThemeMode } from '../lib/theme';
 import { EscudoUefp } from './EscudoUefp';
 
 export type NavSection =
@@ -43,6 +46,8 @@ interface LayoutProps {
   onOpenMobileCloud: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   online: boolean;
   realtimeConnected: boolean;
   dispositivosConectados: number;
@@ -65,6 +70,8 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenMobileCloud,
   isFullscreen,
   onToggleFullscreen,
+  theme,
+  onToggleTheme,
   online,
   realtimeConnected,
   dispositivosConectados,
@@ -129,7 +136,7 @@ export const Layout: React.FC<LayoutProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-navy-900 text-white">
+    <div className="flex flex-col h-full bg-navy-900 dark:bg-[#091324] text-white dark:border-r dark:border-[#1e2d47]">
       <div className="tricolor-bar shrink-0" />
       <div className="px-4 py-4 border-b border-white/10">
         <div className="flex items-center gap-3">
@@ -199,11 +206,27 @@ export const Layout: React.FC<LayoutProps> = ({
         </div>
       </nav>
 
-      <div className="p-3 border-t border-white/10 bg-navy-950/50">
-        <div className="px-2.5 py-2 rounded-xl bg-white/5 mb-2">
+      <div className="p-3 border-t border-white/10 bg-navy-950/50 space-y-1.5">
+        <div className="px-2.5 py-2 rounded-xl bg-white/5 mb-1">
           <p className="text-xs font-bold text-white truncate">{user.nombre}</p>
           <p className="text-[11px] text-amber-300 font-semibold">{ROL_LABELS[user.rol]}</p>
         </div>
+        <button
+          onClick={onToggleTheme}
+          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold text-navy-100 hover:text-white bg-white/5 hover:bg-white/10 transition"
+        >
+          {theme === 'dark' ? (
+            <>
+              <Sun className="w-3.5 h-3.5 text-amber-300" />
+              <span>Cambiar a Modo Claro</span>
+            </>
+          ) : (
+            <>
+              <Moon className="w-3.5 h-3.5 text-sky-300" />
+              <span>Cambiar a Modo Oscuro</span>
+            </>
+          )}
+        </button>
         <button
           onClick={onLogout}
           className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold text-navy-200 hover:text-white hover:bg-white/10 transition"
@@ -290,6 +313,25 @@ export const Layout: React.FC<LayoutProps> = ({
               >
                 <Smartphone className="w-3.5 h-3.5 text-amber-300" />
                 <span className="hidden md:inline">App Móvil / Nube</span>
+              </button>
+
+              <button
+                onClick={onToggleTheme}
+                title={theme === 'dark' ? 'Cambiar a modo claro' : 'Activar modo oscuro'}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-navy-900 border border-slate-200 text-[11px] font-bold transition"
+                aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Activar modo oscuro'}
+              >
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    <span className="hidden lg:inline">Claro</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-3.5 h-3.5 text-navy-700" />
+                    <span className="hidden lg:inline">Oscuro</span>
+                  </>
+                )}
               </button>
 
               <button

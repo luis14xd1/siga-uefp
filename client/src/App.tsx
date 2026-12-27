@@ -12,6 +12,7 @@ import {
   isStandalonePwa,
   toggleFullscreen,
 } from './lib/fullscreen';
+import { applyTheme, getInitialTheme, saveAndApplyTheme, ThemeMode } from './lib/theme';
 import { InstitucionConfig, User } from './types';
 import { LoginPage } from './components/LoginPage';
 import { Layout, NavSection } from './components/Layout';
@@ -43,6 +44,15 @@ export function App() {
   const [syncToast, setSyncToast] = useState<{ mensaje: string; urgente?: boolean } | null>(null);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => saveAndApplyTheme(prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const [badges, setBadges] = useState({
     justificacionesPendientes: 0,
@@ -216,6 +226,8 @@ export function App() {
   if (!user) {
     return (
       <LoginPage
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onLogin={(u) => {
           if (isAutoFullscreenEnabled() && !isFullscreenActive() && !isStandalonePwa()) {
             enterFullscreen();
@@ -236,6 +248,8 @@ export function App() {
       onOpenMobileCloud={() => setShowMobileCloud(true)}
       isFullscreen={isFullscreen}
       onToggleFullscreen={handleToggleFullscreen}
+      theme={theme}
+      onToggleTheme={handleToggleTheme}
       online={online}
       realtimeConnected={realtimeConnected}
       dispositivosConectados={dispositivosConectados}
@@ -246,6 +260,7 @@ export function App() {
       {active === 'dashboard' && (
         <DashboardPage
           key={`dash-${syncVersion}`}
+          isDark={theme === 'dark'}
           onNavigate={setActive}
           onOpenStudent={(id) => setSelectedStudentId(id)}
         />
