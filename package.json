@@ -1,0 +1,23 @@
+{
+  "name": "control-asistencia-uefp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema de Control de Asistencia, Faltas, Atrasos y Fugas — Unidad Educativa Fiscal Portoviejo (Normativa MINEDUC Ecuador)",
+  "scripts": {
+    "dev": "concurrently \"npm --prefix . run dev:server\" \"npm --prefix client run dev\"",
+    "dev:server": "node server/index.js",
+    "build": "npm --prefix client run build",
+    "start": "node server/index.js",
+    "seed:reset": "node server/seed.js --reset"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
