@@ -11,8 +11,9 @@ import {
   ArrowLeftRight,
   Edit3,
   CheckCircle2,
+  FileDown,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, downloadStudentDossierPdf } from '../lib/api';
 import { Curso, EstudianteResumen, User } from '../types';
 import { formatCursoLabel } from '../lib/format';
 import { RiesgoBadge } from '../components/Badge';
@@ -49,6 +50,7 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
   const [transferSaving, setTransferSaving] = useState(false);
   const [transferError, setTransferError] = useState('');
   const [bannerMsg, setBannerMsg] = useState('');
+  const [pdfDownloadingId, setPdfDownloadingId] = useState<number | null>(null);
 
   const [form, setForm] = useState({
     cedula: '',
@@ -104,7 +106,18 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
 
   useEffect(() => {
     const t = setTimeout(() => loadData(page), 180);
-    const handleConfirmDeleteStudent = async () => {
+    const handleDownloadRowPdf = async (est: EstudianteResumen) => {
+    setPdfDownloadingId(est.id);
+    try {
+      await downloadStudentDossierPdf(est.id, `Expediente_${est.apellidos}_${est.nombres}.pdf`);
+    } catch (err: any) {
+      setBannerMsg(`Error al generar PDF: ${err.message}`);
+    } finally {
+      setPdfDownloadingId(null);
+    }
+  };
+
+  const handleConfirmDeleteStudent = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
     setDeleteError('');
@@ -230,6 +243,17 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
       setTransferError(err.message || 'No se pudo completar el cambio de curso.');
     } finally {
       setTransferSaving(false);
+    }
+  };
+
+  const handleDownloadRowPdf = async (est: EstudianteResumen) => {
+    setPdfDownloadingId(est.id);
+    try {
+      await downloadStudentDossierPdf(est.id, `Expediente_${est.apellidos}_${est.nombres}.pdf`);
+    } catch (err: any) {
+      setBannerMsg(`Error al generar PDF: ${err.message}`);
+    } finally {
+      setPdfDownloadingId(null);
     }
   };
 
@@ -462,6 +486,16 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-900 font-bold border border-navy-200 transition"
                         >
                           <Eye className="w-3.5 h-3.5" /> Expediente
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pdfDownloadingId === e.id}
+                          onClick={() => handleDownloadRowPdf(e)}
+                          title="Descargar Expediente Formal en PDF (A4 con logos y firmas)"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 transition disabled:opacity-50"
+                        >
+                          <FileDown className="w-3.5 h-3.5" />
+                          <span>{pdfDownloadingId === e.id ? '...' : 'PDF'}</span>
                         </button>
                         {isAdmin && (
                           <>

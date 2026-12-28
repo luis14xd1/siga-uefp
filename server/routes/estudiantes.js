@@ -1,9 +1,10 @@
 const express = require('express');
 const { getDb } = require('../db');
 const { requireAuth, requireRoles } = require('../auth');
-const { computeBatchStudentMetrics, computeStudentNormativeMetrics } = require('../normativa');
+const { computeBatchStudentMetrics, computeStudentNormativeMetrics, getConfig } = require('../normativa');
 const { broadcast } = require('../realtime');
 const { mirrorTableRows, deleteRemoteRow } = require('../cloudSync');
+const { generateStudentDossierPdf } = require('../pdfExpediente');
 
 const router = express.Router();
 
@@ -210,6 +211,111 @@ router.get('/:id', requireAuth, (req, res) => {
     derivaciones_dece,
     notificaciones,
   });
+});
+
+// Descargar Expediente Oficial del Estudiante en PDF A4 (con logos, QR, Regla 10 % y firmas)
+router.get('/:id/expediente.pdf', requireAuth, async (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  const trimestre = req.query.trimestre ? Number(req.query.trimestre) : null;
+
+  const estudiante = db
+    .prepare(`
+      SELECT e.*, c.nivel, c.grado, c.especialidad, c.paralelo, c.jornada, u.nombre as tutor_nombre
+      FROM estudiantes e
+      JOIN cursos c ON c.id = e.curso_id
+      LEFT JOIN usuarios u ON u.id = c.tutor_id
+      WHERE e.id = ?
+    `)
+    .get(id);
+
+  if (!estudiante) return res.status(404).json({ error: 'Estudiante no encontrado.' });
+
+  const config = getConfig(db);
+  const metricas = computeStudentNormativeMetrics(db, id, trimestre);
+
+  const historial_asistencia = db
+    .prepare(`
+      SELECT a.*, asig.nombre as asignatura_nombre, asig.codigo as asignatura_codigo,
+             u.nombre as registrado_por_nombre, u.cargo as registrado_por_cargo
+      FROM asistencias a
+      LEFT JOIN asignaturas asig ON asig.id = a.asignatura_id
+      LEFT JOIN usuarios u ON u.id = a.registrado_por
+      WHERE a.estudiante_id = ?
+      ORDER BY a.fecha DESC, a.hora_clase ASC
+      LIMIT 40
+    `)
+    .all(id);
+
+  const justificaciones = db
+    .prepare(`
+      SELECT j.*,
+             u1.nombre as registrado_por_nombre, u1.cargo as registrado_por_cargo,
+             u2.nombre as revisado_por_nombre, u2.cargo as revisado_por_cargo
+      FROM justificaciones j
+      LEFT JOIN usuarios u1 ON u1.id = j.registrado_por
+      LEFT JOIN usuarios u2 ON u2.id = j.revisado_por
+      WHERE j.estudiante_id = ?
+      ORDER BY j.created_at DESC
+    `)
+    .all(id);
+
+  const fugas = db
+    .prepare(`
+      SELECT f.*, asig.nombre as asignatura_nombre,
+             u1.nombre as reportado_por_nombre, u1.cargo as reportado_por_cargo,
+             u2.nombre as notificado_por_nombre
+      FROM incidentes_fuga f
+      LEFT JOIN asignaturas asig ON asig.id = f.asignatura_id
+      LEFT JOIN usuarios u1 ON u1.id = f.reportado_por
+      LEFT JOIN usuarios u2 ON u2.id = f.notificado_por
+      WHERE f.estudiante_id = ?
+      ORDER BY f.fecha DESC, f.hora_incidente DESC
+    `)
+    .all(id);
+
+  const actas = db
+    .prepare(`
+      SELECT a.*, u.nombre as emitido_por_nombre
+      FROM actas_compromiso a
+      LEFT JOIN usuarios u ON u.id = a.emitido_por
+      WHERE a.estudiante_id = ?
+      ORDER BY a.fecha DESC
+    `)
+    .all(id);
+
+  const derivaciones_dece = db
+    .prepare(`
+      SELECT d.*, u1.nombre as derivado_por_nombre, u2.nombre as asignado_a_nombre
+      FROM derivaciones_dece d
+      LEFT JOIN usuarios u1 ON u1.id = d.derivado_por
+      LEFT JOIN usuarios u2 ON u2.id = d.asignado_a
+      WHERE d.estudiante_id = ?
+      ORDER BY d.fecha_derivacion DESC
+    `)
+    .all(id);
+
+  try {
+    const { buffer, filename } = await generateStudentDossierPdf({
+      config,
+      estudiante,
+      metricas,
+      historial_asistencia,
+      justificaciones,
+      fugas,
+      actas,
+      derivaciones_dece,
+      emitidoPor: `${req.user.nombre} (${req.user.cargo || req.user.rol})`,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', String(buffer.length));
+    res.send(buffer);
+  } catch (err) {
+    console.error('[PDF Expediente Error]', err);
+    res.status(500).json({ error: 'No se pudo generar el expediente PDF: ' + err.message });
+  }
 });
 
 // Alta y edición de estudiantes EXCLUSIVO ADMINISTRADOR

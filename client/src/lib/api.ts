@@ -59,3 +59,28 @@ export function getCsvDownloadUrl(params: Record<string, string | number | undef
   }
   return `/api/reportes/export-csv?${usp.toString()}`;
 }
+
+export async function downloadStudentDossierPdf(estudianteId: number, fallbackName = 'Expediente_Estudiante.pdf') {
+  const token = getToken();
+  const res = await fetch(`/api/estudiantes/${estudianteId}/expediente.pdf`, {
+    method: 'GET',
+    cache: 'no-store',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new ApiError(err.error || 'No se pudo generar el expediente PDF.', res.status);
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get('Content-Disposition') || '';
+  const match = disp.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}

@@ -10,8 +10,9 @@ import {
   FileText,
   Printer,
   Send,
+  FileDown,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, downloadStudentDossierPdf } from '../lib/api';
 import { Modal } from './Modal';
 import { AsistenciaBadge, RiesgoBadge, StatusPill } from './Badge';
 import { OfficialHeader } from './OfficialHeader';
@@ -44,6 +45,8 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [notifSending, setNotifSending] = useState(false);
   const [notifSentMsg, setNotifSentMsg] = useState('');
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState('');
 
   useEffect(() => {
     if (!estudianteId) return;
@@ -112,6 +115,19 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!est) return;
+    setPdfLoading(true);
+    setPdfError('');
+    try {
+      await downloadStudentDossierPdf(est.id, `Expediente_${est.apellidos}_${est.nombres}.pdf`);
+    } catch (err: any) {
+      setPdfError(err.message || 'No se pudo descargar el PDF.');
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
   return (
     <Modal
       open={Boolean(estudianteId)}
@@ -154,6 +170,15 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
               <div className="pt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
+                  disabled={pdfLoading}
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-60"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  {pdfLoading ? 'Generando PDF...' : 'Descargar Expediente PDF'}
+                </button>
+                <button
+                  type="button"
                   onClick={handleCopyWhatsApp}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
                 >
@@ -170,6 +195,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
                   Registrar notificación
                 </button>
               </div>
+              {pdfError && <p className="text-xs font-semibold text-rose-700 pt-1">{pdfError}</p>}
               {notifSentMsg && (
                 <p className="text-xs font-semibold text-emerald-700 pt-1">{notifSentMsg}</p>
               )}
