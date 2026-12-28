@@ -52,7 +52,7 @@ export const MobileCloudModal: React.FC<MobileCloudModalProps> = ({
   const [queueCount, setQueueCount] = useState(0);
   const [autoFs, setAutoFs] = useState(isAutoFullscreenEnabled());
 
-  const canManageCloud = ['ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'].includes(user.rol);
+  const canManageCloud = ['ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'].includes(user.rol);
 
   useEffect(() => {
     if (!open) return;

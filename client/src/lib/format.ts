@@ -92,13 +92,14 @@ export const RIESGO_META: Record<
 
 export const ROL_LABELS: Record<RolUsuario, string> = {
   ADMINISTRADOR: 'Administrador',
-  RECTOR: 'Rectorado',
+  RECTOR: 'Rector / Rectora',
+  VICERRECTOR: 'Vicerrector / Vicerrectora',
   INSPECTOR_GENERAL: 'Inspector General',
   SUBINSPECTOR_GENERAL: 'Subinspector General',
   INSPECTOR: 'Inspector de Curso',
   DOCENTE_TUTOR: 'Docente Tutor',
   DOCENTE: 'Docente de Asignatura',
-  DECE: 'Analista DECE',
+  DECE: 'Personal DECE (Coord. / Analista)',
 };
 
 export const MOTIVO_JUSTIFICACION_LABELS: Record<string, string> = {

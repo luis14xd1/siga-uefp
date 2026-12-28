@@ -1,4 +1,4 @@
-const CACHE_NAME = 'siga-uefp-pwa-v6';
+const CACHE_NAME = 'siga-uefp-pwa-v7';
 const APP_SHELL = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/uefp-escudo.svg'];
 
 self.addEventListener('install', (event) => {

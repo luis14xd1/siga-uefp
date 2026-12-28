@@ -33,7 +33,7 @@ const CONFIG_TO_ROLE = {
 router.put(
   '/',
   requireAuth,
-  requireRoles('ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'),
+  requireRoles('ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'),
   async (req, res) => {
     const db = getDb();
     const c = req.body || {};
@@ -43,7 +43,7 @@ router.put(
     const fields = [
       'nombre', 'codigo_amie', 'zona', 'distrito', 'provincia', 'canton', 'parroquia',
       'direccion', 'sostenimiento', 'regimen', 'anio_lectivo',
-      'rector_nombre', 'vicerrector_nombre', 'inspector_general_nombre', 'subinspector_general_nombre', 'coordinador_dece_nombre',
+      'rector_nombre', 'vicerrector_nombre', 'vicerrector_vespertina_nombre', 'inspector_general_nombre', 'subinspector_general_nombre', 'coordinador_dece_nombre',
       'trimestre1_inicio', 'trimestre1_fin', 'trimestre2_inicio', 'trimestre2_fin', 'trimestre3_inicio', 'trimestre3_fin',
       'limite_reprobacion_pct', 'alerta_preventiva_pct', 'alerta_critica_pct',
       'plazo_justificacion_horas', 'dias_max_tutor', 'atrasos_alerta', 'atrasos_citacion',
@@ -79,6 +79,24 @@ router.put(
           .all(rol);
         if (matches.length === 1) {
           db.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').run(newName, matches[0].id);
+          const uRow = db
+            .prepare('SELECT id, nombre, email, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios WHERE id = ?')
+            .get(matches[0].id);
+          if (uRow) updatedStaffRows.push(uRow);
+        }
+      }
+    }
+    // Sincronizar Vicerrectores Matutina y Vespertina si existe 1 usuario activo por jornada
+    for (const [field, jornadaCond] of [
+      ['vicerrector_nombre', "jornada_asignada IN ('Matutina', 'Ambas')"],
+      ['vicerrector_vespertina_nombre', "jornada_asignada = 'Vespertina'"],
+    ]) {
+      if (c[field] !== undefined && String(c[field]).trim()) {
+        const matches = db
+          .prepare(`SELECT id FROM usuarios WHERE rol = 'VICERRECTOR' AND activo = 1 AND ${jornadaCond}`)
+          .all();
+        if (matches.length === 1) {
+          db.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').run(String(c[field]).trim(), matches[0].id);
           const uRow = db
             .prepare('SELECT id, nombre, email, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios WHERE id = ?')
             .get(matches[0].id);

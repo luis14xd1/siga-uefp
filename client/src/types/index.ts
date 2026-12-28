@@ -1,6 +1,7 @@
 export type RolUsuario =
   | 'ADMINISTRADOR'
   | 'RECTOR'
+  | 'VICERRECTOR'
   | 'INSPECTOR_GENERAL'
   | 'SUBINSPECTOR_GENERAL'
   | 'INSPECTOR'
@@ -39,6 +40,7 @@ export interface InstitucionConfig {
   anio_lectivo: string;
   rector_nombre: string;
   vicerrector_nombre: string;
+  vicerrector_vespertina_nombre?: string;
   inspector_general_nombre: string;
   subinspector_general_nombre?: string;
   coordinador_dece_nombre: string;

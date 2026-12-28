@@ -46,6 +46,7 @@ function initSchema(db) {
       anio_lectivo TEXT NOT NULL,
       rector_nombre TEXT NOT NULL,
       vicerrector_nombre TEXT NOT NULL,
+      vicerrector_vespertina_nombre TEXT NOT NULL DEFAULT '',
       inspector_general_nombre TEXT NOT NULL,
       subinspector_general_nombre TEXT NOT NULL DEFAULT 'Lcdo. Eduardo Javier Mendoza Vera',
       coordinador_dece_nombre TEXT NOT NULL,
@@ -72,14 +73,14 @@ function initSchema(db) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
 
-    -- Roles institucionales completos UEFP: Administrador, Rector, Inspector General, Subinspector General, Inspectores, Docentes Tutores, Docentes y DECE
+    -- Roles institucionales completos UEFP: Administrador, Rector, Vicerrector (Matutina/Vespertina), Inspector General, Subinspector General, Inspectores, Docentes Tutores, Docentes y Personal DECE
     CREATE TABLE IF NOT EXISTS usuarios (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nombre TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       rol TEXT NOT NULL CHECK (rol IN (
-        'ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL',
+        'ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL',
         'INSPECTOR', 'DOCENTE_TUTOR', 'DOCENTE', 'DECE'
       )),
       cedula TEXT NOT NULL UNIQUE,
@@ -296,9 +297,47 @@ function initSchema(db) {
     }
   };
   ensureCol('institucion_config', 'subinspector_general_nombre', "TEXT NOT NULL DEFAULT 'Lcdo. Eduardo Javier Mendoza Vera'");
+  ensureCol('institucion_config', 'vicerrector_vespertina_nombre', "TEXT NOT NULL DEFAULT ''");
   ensureCol('cursos', 'inspector_id', 'INTEGER');
   ensureCol('justificaciones', 'registrado_por', 'INTEGER');
   ensureCol('incidentes_fuga', 'notificado_por', 'INTEGER');
+
+  // Migración segura de CHECK de roles en tablas SQLite existentes para admitir VICERRECTOR
+  const usuariosMeta = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'usuarios'").get();
+  if (usuariosMeta && usuariosMeta.sql && !usuariosMeta.sql.includes("'VICERRECTOR'")) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN TRANSACTION;');
+    try {
+      db.exec(`
+        CREATE TABLE usuarios_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          nombre TEXT NOT NULL,
+          email TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          rol TEXT NOT NULL CHECK (rol IN (
+            'ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL',
+            'INSPECTOR', 'DOCENTE_TUTOR', 'DOCENTE', 'DECE'
+          )),
+          cedula TEXT NOT NULL UNIQUE,
+          cargo TEXT NOT NULL,
+          jornada_asignada TEXT NOT NULL DEFAULT 'Ambas' CHECK (jornada_asignada IN ('Matutina', 'Vespertina', 'Ambas')),
+          telefono TEXT DEFAULT '',
+          activo INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        INSERT INTO usuarios_new (id, nombre, email, password_hash, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at)
+        SELECT id, nombre, email, password_hash, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios;
+        DROP TABLE usuarios;
+        ALTER TABLE usuarios_new RENAME TO usuarios;
+      `);
+      db.exec('COMMIT;');
+    } catch (err) {
+      db.exec('ROLLBACK;');
+      throw err;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
 }
 
 function generateCode(db, prefix, table) {

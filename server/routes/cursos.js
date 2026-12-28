@@ -48,7 +48,7 @@ router.get('/', requireAuth, (req, res) => {
   res.json({ cursos: result });
 });
 
-router.post('/', requireAuth, requireRoles('ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'), (req, res) => {
+router.post('/', requireAuth, requireRoles('ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'), (req, res) => {
   const { nivel, grado, especialidad, paralelo, jornada, tutor_id } = req.body || {};
   if (!nivel || !grado || !paralelo || !jornada) {
     return res.status(400).json({ error: 'Nivel, grado, paralelo y jornada son obligatorios.' });

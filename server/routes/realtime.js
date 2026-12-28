@@ -77,13 +77,13 @@ router.get('/info', requireAuth, async (req, res) => {
   });
 });
 
-router.post('/cloud/test', requireAuth, requireRoles('ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'), async (req, res) => {
+router.post('/cloud/test', requireAuth, requireRoles('ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'), async (req, res) => {
   const { supabase_url, supabase_anon_key } = req.body || {};
   const result = await testCloudConnection(supabase_url, supabase_anon_key);
   res.json(result);
 });
 
-router.post('/cloud/push', requireAuth, requireRoles('ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'), async (req, res) => {
+router.post('/cloud/push', requireAuth, requireRoles('ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'), async (req, res) => {
   const db = getDb();
   const result = await pushFullSnapshotToCloud(db);
   res.status(result.ok ? 200 : 400).json(result);

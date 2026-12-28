@@ -153,7 +153,7 @@ export const JustificacionesPage: React.FC<JustificacionesPageProps> = ({ user, 
 
   const canResolve = (j: Justificacion) => {
     if (j.estado !== 'PENDIENTE') return false;
-    if (['ADMINISTRADOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL', 'RECTOR'].includes(user.rol)) return true;
+    if (['ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'].includes(user.rol)) return true;
     if (user.rol === 'DOCENTE_TUTOR' && j.instancia_competente === 'DOCENTE_TUTOR' && j.dentro_plazo_48h === 1) {
       return true;
     }

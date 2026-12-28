@@ -134,7 +134,7 @@ router.patch('/:id/resolver', requireAuth, (req, res) => {
   const just = db.prepare('SELECT * FROM justificaciones WHERE id = ?').get(id);
   if (!just) return res.status(404).json({ error: 'Trámite de justificación no encontrado.' });
 
-  const INSPECTION_AUTHORITIES = ['ADMINISTRADOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL', 'RECTOR'];
+  const INSPECTION_AUTHORITIES = ['ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'];
 
   if (
     just.instancia_competente === 'INSPECTOR_GENERAL' &&

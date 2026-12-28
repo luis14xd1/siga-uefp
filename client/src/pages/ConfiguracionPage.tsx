@@ -34,7 +34,7 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
   });
   const [cursoError, setCursoError] = useState('');
 
-  const canEdit = ['ADMINISTRADOR', 'RECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'].includes(user.rol);
+  const canEdit = ['ADMINISTRADOR', 'RECTOR', 'VICERRECTOR', 'INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL'].includes(user.rol);
 
   useEffect(() => {
     setForm(config);
@@ -308,11 +308,21 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-600 mb-1">Vicerrector / Vicerrectora</label>
+                <label className="block font-bold text-slate-600 mb-1">Vicerrector / Vicerrectora (Jornada Matutina)</label>
                 <input
                   disabled={!canEdit}
                   value={form.vicerrector_nombre}
                   onChange={(e) => setForm({ ...form, vicerrector_nombre: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 disabled:bg-slate-50"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Vicerrector / Vicerrectora (Jornada Vespertina)</label>
+                <input
+                  disabled={!canEdit}
+                  value={form.vicerrector_vespertina_nombre || ''}
+                  onChange={(e) => setForm({ ...form, vicerrector_vespertina_nombre: e.target.value })}
+                  placeholder="Nombre del Vicerrector/a Vespertina"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 disabled:bg-slate-50"
                 />
               </div>

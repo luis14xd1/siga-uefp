@@ -9,6 +9,7 @@ const router = express.Router();
 const VALID_ROLES = [
   'ADMINISTRADOR',
   'RECTOR',
+  'VICERRECTOR',
   'INSPECTOR_GENERAL',
   'SUBINSPECTOR_GENERAL',
   'INSPECTOR',
@@ -26,7 +27,10 @@ const ROLE_TO_CONFIG_FIELD = {
 
 function syncAuthorityToConfig(db, userRow) {
   if (!userRow || userRow.activo !== 1) return;
-  const field = ROLE_TO_CONFIG_FIELD[userRow.rol];
+  let field = ROLE_TO_CONFIG_FIELD[userRow.rol];
+  if (userRow.rol === 'VICERRECTOR') {
+    field = userRow.jornada_asignada === 'Vespertina' ? 'vicerrector_vespertina_nombre' : 'vicerrector_nombre';
+  }
   if (!field) return;
   const nowIso = new Date().toISOString();
   db.prepare(`UPDATE institucion_config SET ${field} = ?, updated_at = ? WHERE id = 1`).run(userRow.nombre, nowIso);
@@ -115,12 +119,13 @@ router.get('/usuarios', requireAuth, (req, res) => {
         CASE u.rol
           WHEN 'ADMINISTRADOR' THEN 0
           WHEN 'RECTOR' THEN 1
-          WHEN 'INSPECTOR_GENERAL' THEN 2
-          WHEN 'SUBINSPECTOR_GENERAL' THEN 3
-          WHEN 'INSPECTOR' THEN 4
-          WHEN 'DOCENTE_TUTOR' THEN 5
-          WHEN 'DOCENTE' THEN 6
-          ELSE 7
+          WHEN 'VICERRECTOR' THEN 2
+          WHEN 'INSPECTOR_GENERAL' THEN 3
+          WHEN 'SUBINSPECTOR_GENERAL' THEN 4
+          WHEN 'INSPECTOR' THEN 5
+          WHEN 'DOCENTE_TUTOR' THEN 6
+          WHEN 'DOCENTE' THEN 7
+          ELSE 8
         END,
         u.nombre
     `)

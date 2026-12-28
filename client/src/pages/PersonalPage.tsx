@@ -23,13 +23,14 @@ interface PersonalPageProps {
 
 const ROLES_LIST: RolUsuario[] = [
   'ADMINISTRADOR',
+  'RECTOR',
+  'VICERRECTOR',
   'INSPECTOR_GENERAL',
   'SUBINSPECTOR_GENERAL',
   'INSPECTOR',
   'DOCENTE_TUTOR',
   'DOCENTE',
   'DECE',
-  'RECTOR',
 ];
 
 export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
@@ -164,7 +165,7 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
 
   const roleTone = (rol: RolUsuario) => {
     if (rol === 'ADMINISTRADOR') return 'orange';
-    if (rol === 'RECTOR') return 'amber';
+    if (rol === 'RECTOR' || rol === 'VICERRECTOR') return 'amber';
     if (rol === 'INSPECTOR_GENERAL' || rol === 'SUBINSPECTOR_GENERAL') return 'sky';
     if (rol === 'INSPECTOR') return 'purple';
     if (rol === 'DECE') return 'rose';
@@ -179,7 +180,7 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
             Personal Institucional, Accesos y Bitácora de Responsables
           </h2>
           <p className="text-sm text-slate-500">
-            Gestión de cuentas para Inspector General, Subinspector General, Inspectores, Docentes Tutores, Docentes y DECE
+            Gestión de cuentas para Rectorado, Vicerrectores (Matutina y Vespertina), Inspector General, Subinspector General, Inspectores, Docentes Tutores, Docentes y Personal DECE
           </p>
         </div>
         {canManage ? (
@@ -188,7 +189,7 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold shadow-sm self-start"
           >
             <UserPlus className="w-4 h-4" />
-            Registrar Inspector / Docente
+            Registrar Autoridad / Docente / DECE
           </button>
         ) : (
           <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl self-start">
@@ -421,7 +422,7 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
       <Modal
         open={showModal}
         onClose={() => setShowModal(false)}
-        title={editing ? `Editar Acceso — ${editing.nombre}` : 'Registrar Inspector, Subinspector o Docente'}
+        title={editing ? `Editar Acceso — ${editing.nombre}` : 'Registrar Autoridad, Vicerrector, Inspector, Docente o DECE'}
         subtitle="El personal podrá ingresar desde su teléfono o PC usando su correo institucional o número de cédula"
       >
         <form onSubmit={handleSave} className="space-y-3.5 text-xs">
@@ -468,10 +469,16 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
                 value={form.rol}
                 onChange={(e) => {
                   const newRol = e.target.value as RolUsuario;
+                  const defaultCargo =
+                    newRol === 'VICERRECTOR'
+                      ? `Vicerrector/a — Jornada ${form.jornada_asignada === 'Ambas' ? 'Matutina' : form.jornada_asignada}`
+                      : newRol === 'DECE'
+                      ? `Analista DECE — Jornada ${form.jornada_asignada}`
+                      : ROL_LABELS[newRol];
                   setForm({
                     ...form,
                     rol: newRol,
-                    cargo: editing ? form.cargo : ROL_LABELS[newRol],
+                    cargo: editing ? form.cargo : defaultCargo,
                   });
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
@@ -487,7 +494,17 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
               <label className="block font-bold text-slate-600 mb-1">Jornada Asignada *</label>
               <select
                 value={form.jornada_asignada}
-                onChange={(e) => setForm({ ...form, jornada_asignada: e.target.value })}
+                onChange={(e) => {
+                  const nextJ = e.target.value;
+                  setForm({
+                    ...form,
+                    jornada_asignada: nextJ,
+                    cargo:
+                      !editing && form.rol === 'VICERRECTOR'
+                        ? `Vicerrector/a — Jornada ${nextJ}`
+                        : form.cargo,
+                  });
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
               >
                 <option value="Matutina">Jornada Matutina</option>
@@ -495,6 +512,16 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
                 <option value="Ambas">Ambas Jornadas (Matutina y Vespertina)</option>
               </select>
             </div>
+            {form.rol === 'VICERRECTOR' && (
+              <div className="sm:col-span-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                <strong>2 Vicerrectores:</strong> puede crear una cuenta con Jornada <strong>Matutina</strong> y otra con Jornada <strong>Vespertina</strong>; cada una se sincronizará en su campo correspondiente de Configuración.
+              </div>
+            )}
+            {form.rol === 'DECE' && (
+              <div className="sm:col-span-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900">
+                <strong>Equipo DECE (Art. 171 LOEI):</strong> puede registrar al Coordinador/a DECE y a todos los analistas/psicólogos DECE de Matutina y Vespertina para seguimiento de inasistencias recurrentes, fugas y riesgo del 10 %.
+              </div>
+            )}
             <div className="sm:col-span-2">
               <label className="block font-bold text-slate-600 mb-1">Cargo / Sección que aparecerá como Responsable *</label>
               <input
