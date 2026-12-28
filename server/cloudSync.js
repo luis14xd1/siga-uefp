@@ -12,6 +12,7 @@ const { broadcast } = require('./realtime');
 
 // Cargar .env local si existe (sin dependencias externas)
 function loadEnvFile() {
+  if (process.env.DISABLE_CLOUD_SYNC === '1') return;
   const envPath = path.join(__dirname, '..', '.env');
   if (!fs.existsSync(envPath)) return;
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
@@ -194,7 +195,12 @@ function startCloudRealtimeListener(client) {
       activeChannel = null;
     }
     const handleRemote = (table, eventName, mensaje, urgente = false) => (payload) => {
-      if (payload?.new) {
+      if (payload?.eventType === 'DELETE' && payload?.old?.id) {
+        try {
+          const target = table === 'personal_institucional' ? 'usuarios' : table;
+          getDb().prepare(`DELETE FROM ${target} WHERE id = ?`).run(payload.old.id);
+        } catch {}
+      } else if (payload?.new && Object.keys(payload.new).length > 0) {
         applyRemoteRowToLocalSqlite(getDb(), table, payload.new);
       }
       broadcast(eventName, { mensaje, urgente });
@@ -500,11 +506,29 @@ async function restoreFromCloudOnStartup(db) {
   }
 }
 
+async function deleteRemoteRow(table, id) {
+  if (!id) return { synced: false };
+  const db = getDb();
+  const client = await ensureAuthenticatedClient(db);
+  if (!client) return { synced: false };
+  try {
+    const { error } = await client.from(table).delete().eq('id', id);
+    if (error) {
+      console.warn(`[CloudSync] Error eliminando en ${table}:`, error.message);
+      return { synced: false, error: error.message };
+    }
+    return { synced: true };
+  } catch (err) {
+    return { synced: false, error: err.message };
+  }
+}
+
 module.exports = {
   getCloudSettings,
   getSupabaseClient,
   ensureAuthenticatedClient,
   mirrorTableRows,
+  deleteRemoteRow,
   testCloudConnection,
   pushFullSnapshotToCloud,
   restoreFromCloudOnStartup,

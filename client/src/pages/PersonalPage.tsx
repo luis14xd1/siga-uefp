@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   ShieldAlert,
   FileCheck2,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { RolUsuario, User } from '../types';
@@ -163,6 +164,19 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
     }
   };
 
+  const handleDelete = async (u: any) => {
+    if (!window.confirm(`¿Eliminar la cuenta de ${u.nombre} (${u.cargo})? Esta acción se sincronizará en la nube.`)) {
+      return;
+    }
+    try {
+      await apiFetch(`/api/auth/usuarios/${u.id}`, { method: 'DELETE' });
+      setToast(`Cuenta de ${u.nombre} eliminada correctamente.`);
+      await loadUsuarios();
+    } catch (err: any) {
+      setToast(`Error: ${err.message}`);
+    }
+  };
+
   const roleTone = (rol: RolUsuario) => {
     if (rol === 'ADMINISTRADOR') return 'orange';
     if (rol === 'RECTOR' || rol === 'VICERRECTOR') return 'amber';
@@ -313,6 +327,14 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
                       >
                         <History className="w-3.5 h-3.5" /> Actividad
                       </button>
+                      {canManage && u.rol !== 'ADMINISTRADOR' && u.id !== user.id && (
+                        <button
+                          onClick={() => handleDelete(u)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -431,6 +453,11 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
               {formError}
             </div>
           )}
+          <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <span className="text-[11px] font-bold text-slate-500">Vista previa de etiquetas:</span>
+            <StatusPill label={ROL_LABELS[form.rol]} tone={roleTone(form.rol)} />
+            <StatusPill label={`Jornada: ${form.jornada_asignada}`} tone="slate" />
+          </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="block font-bold text-slate-600 mb-1">Nombres y Apellidos (con título) *</label>
@@ -464,7 +491,7 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-600 mb-1">Rol en el Sistema *</label>
+              <label className="block font-bold text-slate-600 mb-1">Rol en el Sistema (define la etiqueta) *</label>
               <select
                 value={form.rol}
                 onChange={(e) => {
@@ -475,10 +502,14 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
                       : newRol === 'DECE'
                       ? `Analista DECE — Jornada ${form.jornada_asignada}`
                       : ROL_LABELS[newRol];
+                  const prevWasGeneric =
+                    !form.cargo.trim() ||
+                    Object.values(ROL_LABELS).includes(form.cargo.trim()) ||
+                    form.cargo.startsWith('Inspector de Curso');
                   setForm({
                     ...form,
                     rol: newRol,
-                    cargo: editing ? form.cargo : defaultCargo,
+                    cargo: !editing || prevWasGeneric ? defaultCargo : form.cargo,
                   });
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"

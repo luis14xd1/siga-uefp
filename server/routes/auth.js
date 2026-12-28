@@ -2,7 +2,7 @@ const express = require('express');
 const { getDb } = require('../db');
 const { hashPassword, verifyPassword, signToken, requireAuth, requireRoles } = require('../auth');
 const { broadcast } = require('../realtime');
-const { mirrorTableRows } = require('../cloudSync');
+const { mirrorTableRows, deleteRemoteRow } = require('../cloudSync');
 
 const router = express.Router();
 
@@ -197,7 +197,7 @@ router.put(
   '/usuarios/:id',
   requireAuth,
   requireRoles('ADMINISTRADOR'),
-  (req, res) => {
+  async (req, res) => {
     const db = getDb();
     const id = Number(req.params.id);
     const b = req.body || {};
@@ -238,14 +238,38 @@ router.put(
       const updatedPwd = db.prepare('SELECT id as usuario_id, password_hash FROM usuarios WHERE id = ?').get(id);
 
       syncAuthorityToConfig(db, updated);
+      await mirrorTableRows('personal_institucional', [updated]).catch(() => {});
+      if (updatedPwd) {
+        await mirrorTableRows('usuarios_credenciales', [{ ...updatedPwd, updated_at: new Date().toISOString() }]).catch(() => {});
+      }
       broadcast('usuarios:updated', { mensaje: `Personal actualizado: ${updated.nombre} (${updated.cargo})` });
-      mirrorTableRows('personal_institucional', [updated])
-        .then(() => updatedPwd && mirrorTableRows('usuarios_credenciales', [{ ...updatedPwd, updated_at: new Date().toISOString() }]))
-        .catch(() => {});
       res.json({ usuario: updated });
     } catch {
       res.status(400).json({ error: 'Correo o cédula duplicada con otro usuario.' });
     }
+  }
+);
+
+// Eliminar cuenta de personal (EXCLUSIVO ADMINISTRADOR; no permite eliminarse a sí mismo)
+router.delete(
+  '/usuarios/:id',
+  requireAuth,
+  requireRoles('ADMINISTRADOR'),
+  async (req, res) => {
+    const db = getDb();
+    const id = Number(req.params.id);
+    if (id === req.user.id) {
+      return res.status(400).json({ error: 'No puede eliminar su propia cuenta de Administrador.' });
+    }
+    const existing = db.prepare('SELECT id, nombre, rol FROM usuarios WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    if (existing.rol === 'ADMINISTRADOR') {
+      return res.status(400).json({ error: 'No se puede eliminar una cuenta con rol Administrador.' });
+    }
+    db.prepare('DELETE FROM usuarios WHERE id = ?').run(id);
+    await deleteRemoteRow('personal_institucional', id).catch(() => {});
+    broadcast('usuarios:deleted', { mensaje: `Cuenta eliminada: ${existing.nombre}` });
+    res.json({ ok: true, id });
   }
 );
 
