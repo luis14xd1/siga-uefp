@@ -23,7 +23,7 @@ export const OfficialHeader: React.FC<OfficialHeaderProps> = ({
           <EscudoUefp config={config} size="md" />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-              República del Ecuador · Ministerio de Educación
+              República del Ecuador · MINEDEC
             </p>
             <h2 className="text-base sm:text-lg font-extrabold text-navy-900 uppercase leading-tight">
               {config.nombre}

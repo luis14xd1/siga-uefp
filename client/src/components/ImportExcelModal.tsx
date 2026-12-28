@@ -138,7 +138,7 @@ export const ImportExcelModal: React.FC<ImportExcelModalProps> = ({ open, onClos
             </p>
             <p>
               <strong>{result.importados}</strong> estudiantes procesados ({result.nuevos} nuevos, {result.actualizaciones} actualizados) ·{' '}
-              <strong>{result.cursos_creados}</strong> curso(s)/paralelo(s) nuevo(s) creado(s) con malla MINEDUC.
+              <strong>{result.cursos_creados}</strong> curso(s)/paralelo(s) nuevo(s) creado(s) con malla MINEDEC.
             </p>
           </div>
         )}

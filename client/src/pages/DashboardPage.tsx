@@ -59,7 +59,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ isDark = false, on
             Tablero de Control Institucional
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Monitoreo normativo MINEDUC · Unidad Educativa Fiscal &ldquo;Portoviejo&rdquo; (AMIE 13H00288)
+            Monitoreo normativo MINEDEC · Unidad Educativa Fiscal &ldquo;Portoviejo&rdquo; (AMIE 13H00288)
           </p>
         </div>
 
@@ -97,7 +97,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ isDark = false, on
 
       {loading || !r ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-500">
-          Calculando indicadores normativos MINEDUC...
+          Calculando indicadores normativos MINEDEC...
         </div>
       ) : (
         <>
@@ -290,13 +290,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ isDark = false, on
             </div>
           </div>
 
-          {/* Centro de Alertas Normativas MINEDUC */}
+          {/* Centro de Alertas Normativas MINEDEC */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-extrabold text-navy-900 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-rose-600" />
-                  Centro de Alertas Tempranas MINEDUC (Acción Prioritaria)
+                  Centro de Alertas Tempranas MINEDEC (Acción Prioritaria)
                 </h3>
                 <p className="text-xs text-slate-500">
                   Casos que requieren intervención inmediata de Inspección General, Docente Tutor o DECE

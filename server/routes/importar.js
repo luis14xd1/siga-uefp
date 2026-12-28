@@ -320,7 +320,7 @@ router.get('/plantilla', requireAuth, async (req, res) => {
     [''],
     ['1. Jornadas válidas únicamente: Matutina o Vespertina (la sección Nocturna no está habilitada).'],
     ['2. Capacidad optimizada: puede cargar los ~2.000 estudiantes en un solo archivo Excel (.xlsx) o CSV.'],
-    ['3. Si un curso/paralelo nuevo aparece en el Excel, el sistema lo crea automáticamente junto con su malla MINEDUC.'],
+    ['3. Si un curso/paralelo nuevo aparece en el Excel, el sistema lo crea automáticamente junto con su malla MINEDEC.'],
     ['4. Si una cédula ya existe en la base de datos, el sistema actualiza sus datos sin duplicar el estudiante.'],
     ['5. Especialidades soportadas: Educación General Básica, Ciencias, Bachillerato Internacional, Informática, Contabilidad, Electromecánica, etc.'],
   ]);
@@ -330,7 +330,7 @@ router.get('/plantilla', requireAuth, async (req, res) => {
     'Content-Type',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   );
-  res.setHeader('Content-Disposition', 'attachment; filename="Plantilla_Nomina_UEFP_MINEDUC.xlsx"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Plantilla_Nomina_UEFP_MINEDEC.xlsx"');
   await wb.xlsx.write(res);
   res.end();
 });

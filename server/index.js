@@ -32,6 +32,17 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
+app.set('etag', false);
+
+// Evitar caché HTTP obsoleto en teléfonos/tablets PWA para cualquier respuesta de la API
+app.use('/api', (req, res, next) => {
+  if (!req.path.startsWith('/realtime/stream')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+  next();
+});
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -39,7 +50,7 @@ app.get('/api/health', (req, res) => {
     institucion: 'Unidad Educativa Fiscal "Portoviejo"',
     amie: '13H00288',
     jornadas: ['Matutina', 'Vespertina'],
-    normativa: 'MINEDUC Ecuador — LOEI y Reglamento General',
+    normativa: 'MINEDEC Ecuador — LOEI y Reglamento General',
     realtime: true,
     pwa: true,
     uptime_s: Math.round(process.uptime()),

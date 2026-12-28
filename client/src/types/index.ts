@@ -58,6 +58,7 @@ export interface InstitucionConfig {
   faltas_justificadas_alerta_dece: number;
   dias_laborables_anio: number;
   escudo_data_url?: string;
+  updated_at?: string;
   supabase_url?: string;
   supabase_anon_key?: string;
   supabase_enabled?: number;

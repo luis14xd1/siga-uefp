@@ -110,26 +110,118 @@ function getSupabaseClient(db) {
   return cachedClient;
 }
 
+const LOCAL_ONLY_CONFIG_COLS = new Set([
+  'supabase_url',
+  'supabase_anon_key',
+  'supabase_enabled',
+  'last_cloud_sync',
+]);
+
+function applyRemoteRowToLocalSqlite(db, remoteTable, row) {
+  if (!row || typeof row !== 'object') return;
+  try {
+    if (remoteTable === 'institucion_config') {
+      const localCols = new Set(db.prepare('PRAGMA table_info(institucion_config)').all().map((c) => c.name));
+      const cols = Object.keys(row).filter((k) => k !== 'id' && localCols.has(k) && !LOCAL_ONLY_CONFIG_COLS.has(k));
+      if (cols.length === 0) return;
+      const setClause = cols.map((c) => `${c} = ?`).join(', ');
+      db.prepare(`UPDATE institucion_config SET ${setClause} WHERE id = 1`).run(
+        ...cols.map((c) => (row[c] === undefined ? null : row[c]))
+      );
+      return;
+    }
+
+    if (remoteTable === 'personal_institucional') {
+      const existing = db.prepare('SELECT id FROM usuarios WHERE id = ? OR cedula = ?').get(row.id, row.cedula);
+      if (existing) {
+        db.prepare(`
+          UPDATE usuarios
+          SET nombre = ?, email = ?, rol = ?, cedula = ?, cargo = ?, jornada_asignada = ?, telefono = ?, activo = ?
+          WHERE id = ?
+        `).run(
+          row.nombre,
+          row.email,
+          row.rol,
+          row.cedula,
+          row.cargo || row.rol,
+          row.jornada_asignada || 'Ambas',
+          row.telefono || '',
+          row.activo !== undefined ? Number(row.activo) : 1,
+          existing.id
+        );
+      }
+      return;
+    }
+
+    const allowedTables = new Set([
+      'cursos',
+      'asignaturas',
+      'estudiantes',
+      'asistencias',
+      'justificaciones',
+      'incidentes_fuga',
+      'actas_compromiso',
+      'derivaciones_dece',
+      'notificaciones_representante',
+    ]);
+    if (!allowedTables.has(remoteTable)) return;
+
+    const localCols = new Set(db.prepare(`PRAGMA table_info(${remoteTable})`).all().map((c) => c.name));
+    const cols = Object.keys(row).filter((k) => localCols.has(k));
+    if (cols.length === 0) return;
+    const placeholders = cols.map(() => '?').join(',');
+    const updates = cols
+      .filter((c) => c !== 'id')
+      .map((c) => `${c} = excluded.${c}`)
+      .join(', ');
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      db.prepare(`INSERT INTO ${remoteTable} (${cols.join(',')}) VALUES (${placeholders}) ON CONFLICT(id) DO UPDATE SET ${updates}`).run(
+        ...cols.map((c) => (row[c] === undefined ? null : row[c]))
+      );
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  } catch (err) {
+    console.warn(`[CloudSync] Aviso aplicando cambio remoto (${remoteTable}):`, err.message);
+  }
+}
+
 function startCloudRealtimeListener(client) {
   try {
     if (activeChannel) {
       client.removeChannel(activeChannel);
       activeChannel = null;
     }
+    const handleRemote = (table, eventName, mensaje, urgente = false) => (payload) => {
+      if (payload?.new) {
+        applyRemoteRowToLocalSqlite(getDb(), table, payload.new);
+      }
+      broadcast(eventName, { mensaje, urgente });
+    };
+
     activeChannel = client
       .channel('uefp-cloud-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'asistencias' }, () => {
-        broadcast('cloud:asistencia', { mensaje: 'Sincronización recibida desde Supabase Cloud (asistencias)' });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'incidentes_fuga' }, () => {
-        broadcast('cloud:fuga', { urgente: true, mensaje: 'Sincronización recibida desde Supabase Cloud (incidente de fuga)' });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'justificaciones' }, () => {
-        broadcast('cloud:justificacion', { mensaje: 'Sincronización recibida desde Supabase Cloud (justificaciones)' });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'estudiantes' }, () => {
-        broadcast('cloud:estudiantes', { mensaje: 'Sincronización recibida desde Supabase Cloud (estudiantes)' });
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'institucion_config' },
+        handleRemote('institucion_config', 'cloud:config', 'Configuración institucional y escudo sincronizados desde la nube'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'personal_institucional' },
+        handleRemote('personal_institucional', 'cloud:personal', 'Personal institucional actualizado desde la nube'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cursos' },
+        handleRemote('cursos', 'cloud:cursos', 'Cursos actualizados desde Supabase Cloud'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'asistencias' },
+        handleRemote('asistencias', 'cloud:asistencia', 'Sincronización recibida desde Supabase Cloud (asistencias)'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'incidentes_fuga' },
+        handleRemote('incidentes_fuga', 'cloud:fuga', 'Sincronización recibida desde Supabase Cloud (incidente de fuga)', true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'justificaciones' },
+        handleRemote('justificaciones', 'cloud:justificacion', 'Sincronización recibida desde Supabase Cloud (justificaciones)'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'estudiantes' },
+        handleRemote('estudiantes', 'cloud:estudiantes', 'Sincronización recibida desde Supabase Cloud (estudiantes)'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'actas_compromiso' },
+        handleRemote('actas_compromiso', 'cloud:seguimiento', 'Actas de compromiso actualizadas desde la nube'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'derivaciones_dece' },
+        handleRemote('derivaciones_dece', 'cloud:seguimiento', 'Seguimiento DECE actualizado desde la nube'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notificaciones_representante' },
+        handleRemote('notificaciones_representante', 'cloud:seguimiento', 'Notificaciones actualizadas desde la nube'))
       .subscribe();
   } catch {
     // Non-fatal offline
@@ -139,6 +231,7 @@ function startCloudRealtimeListener(client) {
 function sanitizeRowForPostgres(table, row) {
   if (table === 'institucion_config') {
     const { supabase_url, supabase_anon_key, supabase_enabled, last_cloud_sync, ...clean } = row;
+    clean.updated_at = new Date().toISOString();
     return clean;
   }
   if (table === 'personal_institucional') {
@@ -225,11 +318,20 @@ async function pushFullSnapshotToCloud(db) {
     'notificaciones_representante',
   ];
   const summary = {};
-  // Sincronizar catálogo de personal (sin contraseñas)
-  const staffRows = db.prepare('SELECT id, nombre, email, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios').all();
+  // Sincronizar catálogo de personal y respaldo cifrado de credenciales (RLS exclusivo ADMINISTRADOR)
+  const staffRows = db
+    .prepare('SELECT id, nombre, email, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios')
+    .all();
   if (staffRows.length > 0) {
     const rStaff = await mirrorTableRows('personal_institucional', staffRows);
     summary.personal_institucional = rStaff.synced ? staffRows.length : `error: ${rStaff.error}`;
+    if (rStaff.synced) {
+      const credRows = db
+        .prepare('SELECT id as usuario_id, password_hash FROM usuarios')
+        .all()
+        .map((r) => ({ ...r, updated_at: new Date().toISOString() }));
+      await mirrorTableRows('usuarios_credenciales', credRows).catch(() => {});
+    }
   }
   for (const t of tables) {
     const rows = db.prepare(`SELECT * FROM ${t}`).all();
@@ -263,17 +365,85 @@ async function fetchAllFromSupabase(client, table) {
 }
 
 /**
- * Restauración automática desde Supabase Cloud al arrancar (clave para Render Free,
+ * Restauración automática completa desde Supabase Cloud al arrancar (clave para Render Free,
  * cuyo contenedor reinicia el disco local en cada despliegue o despertar).
+ * Restaura: institucion_config (escudo + autoridades), personal/usuarios + credenciales,
+ * y todas las tablas operativas.
  */
 async function restoreFromCloudOnStartup(db) {
   const client = await ensureAuthenticatedClient(db);
   if (!client) return { restored: false };
 
   try {
+    // 1. Restaurar configuración institucional (escudo oficial, autoridades, parámetros MINEDEC)
+    const cfgRows = await fetchAllFromSupabase(client, 'institucion_config').catch(() => []);
+    if (cfgRows.length > 0) {
+      applyRemoteRowToLocalSqlite(db, 'institucion_config', cfgRows[0]);
+    }
+
+    // 2. Restaurar personal institucional y credenciales cifradas (para no perder docentes/inspectores ni nombres editados)
+    const staffRows = await fetchAllFromSupabase(client, 'personal_institucional').catch(() => []);
+    const credRows = await fetchAllFromSupabase(client, 'usuarios_credenciales').catch(() => []);
+    const credMap = new Map(credRows.map((c) => [Number(c.usuario_id), c.password_hash]));
+
+    if (staffRows.length > 0) {
+      db.exec('PRAGMA foreign_keys = OFF;');
+      db.exec('BEGIN TRANSACTION;');
+      try {
+        for (const p of staffRows) {
+          const existing = db.prepare('SELECT id, password_hash FROM usuarios WHERE id = ? OR cedula = ?').get(p.id, p.cedula);
+          const remoteHash = credMap.get(Number(p.id));
+          if (existing) {
+            db.prepare(`
+              UPDATE usuarios
+              SET nombre = ?, email = ?, rol = ?, cedula = ?, cargo = ?, jornada_asignada = ?, telefono = ?, activo = ?,
+                  password_hash = COALESCE(?, password_hash)
+              WHERE id = ?
+            `).run(
+              p.nombre,
+              p.email,
+              p.rol,
+              p.cedula,
+              p.cargo || p.rol,
+              p.jornada_asignada || 'Ambas',
+              p.telefono || '',
+              p.activo !== undefined ? Number(p.activo) : 1,
+              remoteHash || null,
+              existing.id
+            );
+          } else if (remoteHash) {
+            db.prepare(`
+              INSERT INTO usuarios (id, nombre, email, password_hash, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(
+              p.id,
+              p.nombre,
+              p.email,
+              remoteHash,
+              p.rol,
+              p.cedula,
+              p.cargo || p.rol,
+              p.jornada_asignada || 'Ambas',
+              p.telefono || '',
+              p.activo !== undefined ? Number(p.activo) : 1,
+              p.created_at || new Date().toISOString()
+            );
+          }
+        }
+        db.exec('COMMIT;');
+      } catch (e) {
+        db.exec('ROLLBACK;');
+        console.warn('[CloudSync] Aviso restaurando personal:', e.message);
+      } finally {
+        db.exec('PRAGMA foreign_keys = ON;');
+      }
+    }
+
+    // 3. Restaurar tablas académicas y de control de asistencia
     const { count, error } = await client.from('estudiantes').select('id', { count: 'exact', head: true });
     if (error || !count || count === 0) {
-      return { restored: false, reason: 'Sin datos remotos para restaurar' };
+      broadcast('cloud:restored', { mensaje: 'Configuración institucional restaurada desde Supabase Cloud.' });
+      return { restored: cfgRows.length > 0, estudiantes: 0 };
     }
 
     const tablesInOrder = [
@@ -293,7 +463,6 @@ async function restoreFromCloudOnStartup(db) {
       dataByTable[t] = await fetchAllFromSupabase(client, t);
     }
 
-    // Upsert idempotente de registros desde Supabase hacia SQLite local
     db.exec('PRAGMA foreign_keys = OFF;');
     db.exec('BEGIN TRANSACTION;');
     try {
@@ -315,7 +484,10 @@ async function restoreFromCloudOnStartup(db) {
       }
       db.exec('COMMIT;');
       db.exec('PRAGMA foreign_keys = ON;');
-      console.log(`[CloudSync] Restauración automática desde Supabase completada (${dataByTable.estudiantes.length} estudiantes, ${dataByTable.asistencias.length} asistencias).`);
+      console.log(
+        `[CloudSync] Restauración completa desde Supabase (${cfgRows.length} config, ${staffRows.length} personal, ${dataByTable.estudiantes.length} estudiantes, ${dataByTable.asistencias.length} asistencias).`
+      );
+      broadcast('cloud:restored', { mensaje: 'Datos y escudo sincronizados desde Supabase Cloud.' });
       return { restored: true, estudiantes: dataByTable.estudiantes.length };
     } catch (txErr) {
       db.exec('ROLLBACK;');

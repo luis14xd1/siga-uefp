@@ -48,18 +48,82 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
     loadCursos();
   }, []);
 
-  const handleUploadEscudo = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [savingEscudo, setSavingEscudo] = useState(false);
+
+  const compressShieldImage = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo del escudo.'));
+      reader.onload = () => {
+        const raw = String(reader.result || '');
+        if (file.type === 'image/svg+xml') {
+          resolve(raw);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => resolve(raw);
+        img.onload = () => {
+          const maxDim = 512;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(raw);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const out = canvas.toDataURL('image/png', 0.9);
+          resolve(out.length < raw.length ? out : raw);
+        };
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const persistEscudoImmediately = async (dataUrl: string, successLabel: string) => {
+    setSavingEscudo(true);
+    setMsg('');
+    try {
+      const res = await apiFetch<{ config: InstitucionConfig; cloud_synced?: boolean }>('/api/config', {
+        method: 'PUT',
+        body: JSON.stringify({ escudo_data_url: dataUrl }),
+      });
+      setForm(res.config);
+      onConfigUpdated(res.config);
+      setMsg(
+        res.cloud_synced
+          ? `${successLabel} y sincronizado en la nube para reportes y todos los dispositivos.`
+          : `${successLabel} y aplicado en reportes.`
+      );
+    } catch (err: any) {
+      setMsg(`Error al guardar escudo: ${err.message}`);
+    } finally {
+      setSavingEscudo(false);
+    }
+  };
+
+  const handleUploadEscudo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !form) return;
-    if (file.size > 1.5 * 1024 * 1024) {
-      setMsg('Error: El escudo debe pesar menos de 1.5 MB (PNG, JPG o SVG).');
+    if (file.size > 5 * 1024 * 1024) {
+      setMsg('Error: El archivo del escudo debe pesar menos de 5 MB (PNG, JPG o SVG).');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setForm({ ...form, escudo_data_url: String(reader.result || '') });
-    };
-    reader.readAsDataURL(file);
+    try {
+      const optimizedDataUrl = await compressShieldImage(file);
+      setForm({ ...form, escudo_data_url: optimizedDataUrl });
+      await persistEscudoImmediately(optimizedDataUrl, 'Escudo oficial guardado');
+    } catch (err: any) {
+      setMsg(`Error: ${err.message}`);
+    }
   };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -68,12 +132,17 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
     setSaving(true);
     setMsg('');
     try {
-      const res = await apiFetch<{ config: InstitucionConfig }>('/api/config', {
+      const res = await apiFetch<{ config: InstitucionConfig; cloud_synced?: boolean }>('/api/config', {
         method: 'PUT',
         body: JSON.stringify(form),
       });
+      setForm(res.config);
       onConfigUpdated(res.config);
-      setMsg('Configuración institucional, escudo y parámetros MINEDUC guardados correctamente.');
+      setMsg(
+        res.cloud_synced
+          ? 'Configuración institucional, autoridades, escudo y parámetros MINEDEC guardados y sincronizados en la nube para todos los dispositivos.'
+          : 'Configuración institucional, escudo y parámetros MINEDEC guardados correctamente.'
+      );
     } catch (err: any) {
       setMsg(`Error: ${err.message}`);
     } finally {
@@ -103,19 +172,31 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-extrabold text-navy-900 tracking-tight">
-            Configuración Institucional y Marco Normativo MINEDUC
+            Configuración Institucional y Marco Normativo MINEDEC
           </h2>
           <p className="text-sm text-slate-500">
             Escudo oficial, calendario de 3 trimestres (Matutina y Vespertina), Bachillerato Técnico y sincronización en la nube
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenMobileCloud}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold shadow-sm self-start"
-        >
-          <Cloud className="w-4 h-4 text-amber-300" /> App Móvil y Nube Supabase
-        </button>
+        <div className="flex flex-wrap gap-2 self-start">
+          {canEdit && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveConfig}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
+            >
+              <Save className="w-4 h-4" /> {saving ? 'Guardando...' : 'Guardar y Sincronizar'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenMobileCloud}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold shadow-sm"
+          >
+            <Cloud className="w-4 h-4 text-amber-300" /> App Móvil y Nube Supabase
+          </button>
+        </div>
       </div>
 
       {msg && (
@@ -141,18 +222,19 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
               <EscudoUefp config={form} size="lg" />
               <div className="flex-1 min-w-[200px] space-y-2 text-xs">
                 <p className="text-slate-600">
-                  Este escudo aparece en el menú institucional y en el encabezado oficial de todos los reportes impresos MINEDUC (Matrices, Consolidados, Actas, Citaciones y Fichas DECE).
+                  Este escudo se guarda y sincroniza automáticamente en la nube al subirlo; aparece en la pantalla de ingreso, el menú institucional y todos los reportes impresos MINEDEC (Matrices, Consolidados, Actas, Citaciones y Fichas DECE).
                 </p>
                 {canEdit && (
                   <div className="flex flex-wrap gap-2">
                     <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 font-bold cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" /> Subir escudo oficial (PNG/JPG/SVG)
-                      <input type="file" accept="image/png,image/jpeg,image/svg+xml" onChange={handleUploadEscudo} className="hidden" />
+                      <Upload className="w-3.5 h-3.5" /> {savingEscudo ? 'Guardando escudo...' : 'Subir escudo oficial (PNG/JPG/SVG)'}
+                      <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" disabled={savingEscudo} onChange={handleUploadEscudo} className="hidden" />
                     </label>
                     {form.escudo_data_url && (
                       <button
                         type="button"
-                        onClick={() => setForm({ ...form, escudo_data_url: '' })}
+                        disabled={savingEscudo}
+                        onClick={() => persistEscudoImmediately('', 'Escudo base restaurado')}
                         className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 text-slate-600 font-bold hover:bg-slate-50"
                       >
                         <RotateCcw className="w-3.5 h-3.5" /> Usar escudo base
@@ -249,7 +331,7 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
           {/* Parámetros Normativos */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-extrabold text-navy-900">
-              Parámetros Normativos MINEDUC y Código de Convivencia
+              Parámetros Normativos MINEDEC y Código de Convivencia
             </h3>
             <div className="grid sm:grid-cols-3 gap-3.5 text-xs">
               <div>
@@ -365,7 +447,7 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
           <div className="bg-navy-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
             <h3 className="text-sm font-extrabold flex items-center gap-2 text-amber-300">
               <BookOpen className="w-4 h-4" />
-              Base Legal Implementada (MINEDUC Ecuador)
+              Base Legal Implementada (MINEDEC Ecuador)
             </h3>
             <div className="space-y-3 text-xs text-navy-100 leading-relaxed">
               <div className="bg-white/5 rounded-xl p-3 border border-white/10">
@@ -462,7 +544,7 @@ export const ConfiguracionPage: React.FC<ConfiguracionPageProps> = ({
               Cancelar
             </button>
             <button type="submit" className="px-5 py-2 rounded-xl bg-navy-900 text-white font-bold">
-              Crear Curso y Malla MINEDUC
+              Crear Curso y Malla MINEDEC
             </button>
           </div>
         </form>

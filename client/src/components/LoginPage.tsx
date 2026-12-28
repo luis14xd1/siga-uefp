@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { ShieldCheck, Lock, UserCheck, ArrowRight, Scale, BookOpenCheck, AlertTriangle, Sun, Moon } from 'lucide-react';
 import { apiFetch, setToken } from '../lib/api';
 import { ThemeMode } from '../lib/theme';
-import { User } from '../types';
+import { InstitucionConfig, User } from '../types';
+import { EscudoUefp } from './EscudoUefp';
 
 interface LoginPageProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
+  branding?: Partial<InstitucionConfig> | null;
   onLogin: (user: User) => void;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ theme, onToggleTheme, onLogin }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ theme, onToggleTheme, branding, onLogin }) => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -45,14 +47,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ theme, onToggleTheme, onLo
 
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-8">
-              <div className="w-12 h-12 rounded-xl overflow-hidden bg-white/10 border border-amber-400/60 flex items-center justify-center shrink-0">
-                <img src="/icons/uefp-escudo.svg" alt="Escudo UEFP" className="w-full h-full object-contain p-0.5" />
-              </div>
+              <EscudoUefp config={branding as InstitucionConfig | null} size="md" />
               <div>
                 <p className="text-[11px] uppercase tracking-widest text-navy-200 font-semibold">
-                  Ministerio de Educación del Ecuador
+                  MINEDEC · Ecuador
                 </p>
-                <p className="text-xs text-amber-300 font-semibold">Zona 4 · Distrito 13D01 · AMIE 13H00288</p>
+                <p className="text-xs text-amber-300 font-semibold">
+                  {branding?.zona || 'Zona 4'} · Distrito {branding?.distrito || '13D01'} · AMIE {branding?.codigo_amie || '13H00288'}
+                </p>
               </div>
             </div>
 
@@ -65,7 +67,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ theme, onToggleTheme, onLo
             <p className="text-sm text-navy-200/90 mt-4 leading-relaxed">
               Plataforma oficial de control diario de asistencias, faltas, atrasos y fugas,
               regida por la Ley Orgánica de Educación Intercultural (LOEI), su Reglamento General
-              y la normativa del Ministerio de Educación.
+              y la normativa del MINEDEC.
             </p>
 
             <div className="mt-8 space-y-3.5">
@@ -98,7 +100,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ theme, onToggleTheme, onLo
                     Sincronización en Tiempo Real en la Nube
                   </p>
                   <p className="text-xs text-navy-200 mt-0.5">
-                    Respaldo automático en Supabase Cloud y reportes oficiales MINEDUC en formato A4 y Excel.
+                    Respaldo automático en Supabase Cloud y reportes oficiales MINEDEC en formato A4 y Excel.
                   </p>
                 </div>
               </div>

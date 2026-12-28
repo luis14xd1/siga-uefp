@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, getToken, setToken } from './lib/api';
 import {
   connectRealtimeStream,
@@ -32,7 +32,9 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [booting, setBooting] = useState(true);
   const [config, setConfig] = useState<InstitucionConfig | null>(null);
+  const [publicBranding, setPublicBranding] = useState<Partial<InstitucionConfig> | null>(null);
   const [active, setActive] = useState<NavSection>('dashboard');
+  const lastFocusSyncRef = useRef(0);
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const [showMobileCloud, setShowMobileCloud] = useState(false);
 
@@ -74,6 +76,7 @@ export function App() {
         apiFetch<any>('/api/dashboard'),
       ]);
       setConfig(cfgRes.config);
+      setPublicBranding(cfgRes.config);
       setBadges({
         justificacionesPendientes: dashRes.resumen.justificaciones_pendientes || 0,
         fugasSinNotificar: dashRes.resumen.fugas_sin_notificar || 0,
@@ -82,6 +85,16 @@ export function App() {
     } catch {
       // handled globally
     }
+  }, []);
+
+  // Cargar identidad pública (escudo oficial) incluso antes de iniciar sesión
+  useEffect(() => {
+    fetch('/api/config/public', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.config) setPublicBranding(d.config);
+      })
+      .catch(() => {});
   }, []);
 
   // Capturar evento nativo de instalación PWA (Android Chrome / Desktop Edge/Chrome)
@@ -194,6 +207,39 @@ export function App() {
     };
   }, [user, refreshMeta, showToast]);
 
+  // Al volver a abrir la app en otro teléfono/tablet (tras bloqueo o cambio de pestaña), resincronizar todo
+  useEffect(() => {
+    if (!user) return;
+    const syncOnResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 2500) return;
+      lastFocusSyncRef.current = now;
+      refreshMeta();
+      setSyncVersion((v) => v + 1);
+    };
+    document.addEventListener('visibilitychange', syncOnResume);
+    window.addEventListener('focus', syncOnResume);
+    return () => {
+      document.removeEventListener('visibilitychange', syncOnResume);
+      window.removeEventListener('focus', syncOnResume);
+    };
+  }, [user, refreshMeta]);
+
+  const handleNavigate = useCallback(
+    (section: NavSection) => {
+      setActive(section);
+      refreshMeta();
+    },
+    [refreshMeta]
+  );
+
+  const handleConfigUpdated = useCallback((c: InstitucionConfig) => {
+    setConfig(c);
+    setPublicBranding(c);
+    setSyncVersion((v) => v + 1);
+  }, []);
+
   const handleTriggerInstall = async () => {
     if (!deferredInstallPrompt) return;
     deferredInstallPrompt.prompt();
@@ -209,9 +255,13 @@ export function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa]">
+      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] dark:bg-[#0b1220]">
         <div className="text-center">
-          <img src="/icons/uefp-escudo.svg" alt="UEFP" className="w-16 h-16 mx-auto mb-3 animate-pulse" />
+          <img
+            src={publicBranding?.escudo_data_url || '/icons/uefp-escudo.svg'}
+            alt="UEFP"
+            className="w-16 h-16 mx-auto mb-3 animate-pulse object-contain rounded-xl"
+          />
           <p className="text-xs font-bold text-navy-900">Cargando SIGA-UEFP...</p>
         </div>
       </div>
@@ -228,6 +278,7 @@ export function App() {
       <LoginPage
         theme={theme}
         onToggleTheme={handleToggleTheme}
+        branding={publicBranding}
         onLogin={(u) => {
           if (isAutoFullscreenEnabled() && !isFullscreenActive() && !isStandalonePwa()) {
             enterFullscreen();
@@ -243,7 +294,7 @@ export function App() {
       user={user}
       config={config}
       active={active}
-      onNavigate={setActive}
+      onNavigate={handleNavigate}
       onLogout={handleLogout}
       onOpenMobileCloud={() => setShowMobileCloud(true)}
       isFullscreen={isFullscreen}
@@ -261,7 +312,7 @@ export function App() {
         <DashboardPage
           key={`dash-${syncVersion}`}
           isDark={theme === 'dark'}
-          onNavigate={setActive}
+          onNavigate={handleNavigate}
           onOpenStudent={(id) => setSelectedStudentId(id)}
         />
       )}
@@ -302,13 +353,13 @@ export function App() {
           onChanged={refreshMeta}
         />
       )}
-      {active === 'reportes' && <ReportesMineducPage config={config} />}
+      {active === 'reportes' && <ReportesMineducPage key={`rep-${syncVersion}`} config={config} />}
       {active === 'personal' && <PersonalPage key={`per-${syncVersion}`} user={user} />}
       {active === 'configuracion' && (
         <ConfiguracionPage
           user={user}
           config={config}
-          onConfigUpdated={(c) => setConfig(c)}
+          onConfigUpdated={handleConfigUpdated}
           onOpenMobileCloud={() => setShowMobileCloud(true)}
         />
       )}
@@ -325,7 +376,7 @@ export function App() {
         onClose={() => setShowMobileCloud(false)}
         user={user}
         config={config}
-        onConfigUpdated={(c) => setConfig(c)}
+        onConfigUpdated={handleConfigUpdated}
         deferredInstallPrompt={deferredInstallPrompt}
         onTriggerInstall={handleTriggerInstall}
         dispositivosConectados={dispositivosConectados}

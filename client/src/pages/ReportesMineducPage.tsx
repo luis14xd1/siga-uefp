@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Printer, Download, Table2, FileSpreadsheet, ShieldAlert } from 'lucide-react';
+import { Printer, Download, Table2, FileSpreadsheet, ShieldAlert, RefreshCw } from 'lucide-react';
 import { apiFetch, getCsvDownloadUrl } from '../lib/api';
 import { Curso, InstitucionConfig } from '../types';
 import { formatCursoLabel, formatFechaEC } from '../lib/format';
@@ -32,6 +32,7 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
   const [fugasData, setFugasData] = useState<any>(null);
 
   const [loading, setLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
     apiFetch<{ cursos: Curso[] }>('/api/cursos').then((res) => {
@@ -69,7 +70,12 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
         .then(setFugasData)
         .finally(() => setLoading(false));
     }
-  }, [reportType, matrizCursoId, matrizMes, consCursoId, consTrimestre, soloRiesgo, fugasInicio, fugasFin, fugasJornada]);
+  }, [reportType, matrizCursoId, matrizMes, consCursoId, consTrimestre, soloRiesgo, fugasInicio, fugasFin, fugasJornada, refreshTick, config?.updated_at]);
+
+  const effectiveConfig: InstitucionConfig | null =
+    (reportType === 'matriz' ? matrizData?.config : reportType === 'consolidado' ? consData?.config : fugasData?.config) ||
+    config;
+  const activeConfig: InstitucionConfig | null = config && effectiveConfig ? { ...effectiveConfig, ...config } : config || effectiveConfig;
 
   const cellColor = (code: string) => {
     switch (code) {
@@ -106,13 +112,21 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-extrabold text-navy-900 tracking-tight">
-              Reportes Oficiales MINEDUC (Imprimibles A4 y Excel)
+              Reportes Oficiales MINEDEC (Imprimibles A4 y Excel)
             </h2>
             <p className="text-sm text-slate-500">
-              Documentos con encabezado oficial del Ministerio de Educación · Distrito 13D01 · AMIE 13H00288
+              Documentos con encabezado oficial del MINEDEC · Distrito 13D01 · AMIE 13H00288
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setRefreshTick((t) => t + 1)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition"
+              title="Recargar datos, escudo y autoridades actualizadas"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Actualizar
+            </button>
             <a
               href={csvUrl}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
@@ -158,7 +172,7 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
               <FileSpreadsheet className="w-4 h-4" /> Consolidado Trimestral / Regla 10%
             </div>
             <p className={`text-xs mt-1 ${reportType === 'consolidado' ? 'text-navy-200' : 'text-slate-500'}`}>
-              Informe normativo MINEDUC (3 Trimestres / Anual) con semáforo de riesgo de reprobación.
+              Informe normativo MINEDEC (3 Trimestres / Anual) con semáforo de riesgo de reprobación.
             </p>
           </button>
 
@@ -290,11 +304,11 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
       {/* Documento Oficial Imprimible */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 print-container official-paper">
         {loading ? (
-          <div className="py-16 text-center text-sm text-slate-500">Generando documento oficial MINEDUC...</div>
-        ) : reportType === 'matriz' && matrizData && config ? (
+          <div className="py-16 text-center text-sm text-slate-500">Generando documento oficial MINEDEC...</div>
+        ) : reportType === 'matriz' && matrizData && activeConfig ? (
           <div>
             <OfficialHeader
-              config={config}
+              config={activeConfig}
               tituloDocumento="Registro y Matriz Mensual de Asistencia Estudiantil"
               subtitulo={`Mes: ${matrizData.mes} · ${formatCursoLabel(matrizData.curso)}`}
             />
@@ -387,20 +401,20 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
               </div>
               <div>
                 <div className="border-t border-slate-800 pt-1.5 font-bold">
-                  {config.inspector_general_nombre}
+                  {activeConfig.inspector_general_nombre}
                 </div>
                 <div className="text-slate-600">Inspector General (Art. 46 LOEI)</div>
               </div>
               <div>
-                <div className="border-t border-slate-800 pt-1.5 font-bold">{config.rector_nombre}</div>
+                <div className="border-t border-slate-800 pt-1.5 font-bold">{activeConfig.rector_nombre}</div>
                 <div className="text-slate-600">Rector/a — Máxima Autoridad</div>
               </div>
             </div>
           </div>
-        ) : reportType === 'consolidado' && consData && config ? (
+        ) : reportType === 'consolidado' && consData && activeConfig ? (
           <div>
             <OfficialHeader
-              config={config}
+              config={activeConfig}
               tituloDocumento="Informe Consolidado de Asistencia y Control del Límite del 10% (LOEI)"
               subtitulo={`${consData.periodo} · ${
                 consData.curso ? formatCursoLabel(consData.curso) : 'Consolidado General Institucional'
@@ -408,7 +422,7 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
             />
 
             <p className="text-xs text-slate-600 mb-4 leading-relaxed">
-              Base Legal: Reglamento General a la LOEI (Decreto Ejecutivo N.° 675 y reformas) — Control obligatorio de asistencia (Art. 170), inasistencias justificadas recurrentes (Art. 171), prohibición de abandono/fugas computables como falta injustificada (Art. 172) y límite máximo del <strong>{config.limite_reprobacion_pct}%</strong> de inasistencias injustificadas del total de horas anuales por asignatura en EGB Superior y Bachillerato.
+              Base Legal: Reglamento General a la LOEI (Decreto Ejecutivo N.° 675 y reformas) — Control obligatorio de asistencia (Art. 170), inasistencias justificadas recurrentes (Art. 171), prohibición de abandono/fugas computables como falta injustificada (Art. 172) y límite máximo del <strong>{activeConfig.limite_reprobacion_pct}%</strong> de inasistencias injustificadas del total de horas anuales por asignatura en EGB Superior y Bachillerato.
             </p>
 
             {consData.truncado_vista && (
@@ -431,7 +445,7 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
                     <th className="px-1.5 py-2 border border-navy-700 text-center">FJ</th>
                     <th className="px-1.5 py-2 border border-navy-700 text-center">FG</th>
                     <th className="px-2 py-2 border border-navy-700 text-center">Máx. % Injust.</th>
-                    <th className="px-2.5 py-2 border border-navy-700 text-left">Observación Normativa MINEDUC</th>
+                    <th className="px-2.5 py-2 border border-navy-700 text-left">Observación Normativa MINEDEC</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -478,23 +492,23 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
 
             <div className="grid grid-cols-3 gap-8 pt-14 text-center text-xs">
               <div>
-                <div className="border-t border-slate-800 pt-1.5 font-bold">{config.inspector_general_nombre}</div>
+                <div className="border-t border-slate-800 pt-1.5 font-bold">{activeConfig.inspector_general_nombre}</div>
                 <div className="text-slate-600">Inspector General</div>
               </div>
               <div>
-                <div className="border-t border-slate-800 pt-1.5 font-bold">{config.coordinador_dece_nombre}</div>
+                <div className="border-t border-slate-800 pt-1.5 font-bold">{activeConfig.coordinador_dece_nombre}</div>
                 <div className="text-slate-600">Coordinación DECE</div>
               </div>
               <div>
-                <div className="border-t border-slate-800 pt-1.5 font-bold">{config.rector_nombre}</div>
+                <div className="border-t border-slate-800 pt-1.5 font-bold">{activeConfig.rector_nombre}</div>
                 <div className="text-slate-600">Rector/a — Visto Bueno</div>
               </div>
             </div>
           </div>
-        ) : reportType === 'fugas' && fugasData && config ? (
+        ) : reportType === 'fugas' && fugasData && activeConfig ? (
           <div className="space-y-6">
             <OfficialHeader
-              config={config}
+              config={activeConfig}
               tituloDocumento="Informe Técnico de Fugas y Reincidencia de Atrasos — Inspección General"
               subtitulo={`Periodo: ${formatFechaEC(fugasInicio)} al ${formatFechaEC(fugasFin)} · Jornada: ${fugasJornada}`}
             />
@@ -549,7 +563,7 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
 
             <div>
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-navy-900 mb-2">
-                2. Ranking de Reincidencia en Atrasos (Umbral Alerta: {config.atrasos_alerta} · Citación: {config.atrasos_citacion})
+                2. Ranking de Reincidencia en Atrasos (Umbral Alerta: {activeConfig.atrasos_alerta} · Citación: {activeConfig.atrasos_citacion})
               </h4>
               <div className="overflow-x-auto border border-slate-300 rounded-lg">
                 <table className="w-full text-[11px] border-collapse">
@@ -578,9 +592,9 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
                         <td className="px-2 py-1.5 border border-slate-200 text-center tabular-nums">{a.total_minutos} min</td>
                         <td className="px-2 py-1.5 border border-slate-200 text-center tabular-nums">{formatFechaEC(a.ultimo_atraso)}</td>
                         <td className="px-2.5 py-1.5 border border-slate-200">
-                          {a.total_atrasos >= config.atrasos_citacion ? (
+                          {a.total_atrasos >= activeConfig.atrasos_citacion ? (
                             <StatusPill label="Citación y Acta de Compromiso" tone="rose" />
-                          ) : a.total_atrasos >= config.atrasos_alerta ? (
+                          ) : a.total_atrasos >= activeConfig.atrasos_alerta ? (
                             <StatusPill label="Alerta Preventiva Tutor" tone="amber" />
                           ) : (
                             <StatusPill label="Seguimiento Regular" tone="slate" />
@@ -595,11 +609,11 @@ export const ReportesMineducPage: React.FC<ReportesMineducPageProps> = ({ config
 
             <div className="grid grid-cols-2 gap-10 pt-14 text-center text-xs">
               <div>
-                <div className="border-t border-slate-800 pt-1.5 font-bold">{config.inspector_general_nombre}</div>
+                <div className="border-t border-slate-800 pt-1.5 font-bold">{activeConfig.inspector_general_nombre}</div>
                 <div className="text-slate-600">Inspector General · U.E. Fiscal Portoviejo</div>
               </div>
               <div>
-                <div className="border-t border-slate-800 pt-1.5 font-bold">{config.rector_nombre}</div>
+                <div className="border-t border-slate-800 pt-1.5 font-bold">{activeConfig.rector_nombre}</div>
                 <div className="text-slate-600">Rector/a · U.E. Fiscal Portoviejo</div>
               </div>
             </div>

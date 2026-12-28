@@ -14,11 +14,14 @@ export const EscudoUefp: React.FC<EscudoUefpProps> = ({ config, size = 'md', cla
     lg: 'w-20 h-20',
   };
 
+  const hasCustom = Boolean(config?.escudo_data_url);
   const src = config?.escudo_data_url || '/icons/uefp-escudo.svg';
 
   return (
     <div
-      className={`${sizes[size]} rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-navy-900 border border-amber-400/60 shadow-sm ${className}`}
+      className={`${sizes[size]} rounded-xl overflow-hidden shrink-0 flex items-center justify-center ${
+        hasCustom ? 'bg-white border border-amber-400/70' : 'bg-navy-900 border border-amber-400/60'
+      } shadow-sm ${className}`}
     >
       <img
         src={src}

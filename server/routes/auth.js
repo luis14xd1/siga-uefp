@@ -17,6 +17,28 @@ const VALID_ROLES = [
   'DECE',
 ];
 
+const ROLE_TO_CONFIG_FIELD = {
+  INSPECTOR_GENERAL: 'inspector_general_nombre',
+  SUBINSPECTOR_GENERAL: 'subinspector_general_nombre',
+  RECTOR: 'rector_nombre',
+  DECE: 'coordinador_dece_nombre',
+};
+
+function syncAuthorityToConfig(db, userRow) {
+  if (!userRow || userRow.activo !== 1) return;
+  const field = ROLE_TO_CONFIG_FIELD[userRow.rol];
+  if (!field) return;
+  const nowIso = new Date().toISOString();
+  db.prepare(`UPDATE institucion_config SET ${field} = ?, updated_at = ? WHERE id = 1`).run(userRow.nombre, nowIso);
+  const cfg = db.prepare('SELECT * FROM institucion_config WHERE id = 1').get();
+  if (cfg) {
+    mirrorTableRows('institucion_config', [cfg]).catch(() => {});
+  }
+  broadcast('config:updated', {
+    mensaje: `Autoridad actualizada en reportes y configuración: ${userRow.nombre} (${userRow.cargo})`,
+  });
+}
+
 // Inicio de sesión por correo institucional O número de cédula
 router.post('/login', (req, res) => {
   const { email, identifier, password } = req.body || {};
@@ -149,11 +171,15 @@ router.post(
       const created = db
         .prepare('SELECT id, nombre, email, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios WHERE id = ?')
         .get(info.lastInsertRowid);
+      const createdPwd = db.prepare('SELECT id as usuario_id, password_hash FROM usuarios WHERE id = ?').get(info.lastInsertRowid);
 
+      syncAuthorityToConfig(db, created);
       broadcast('usuarios:created', {
         mensaje: `Nuevo acceso registrado: ${created.nombre} (${created.cargo})`,
       });
-      mirrorTableRows('personal_institucional', [created]).catch(() => {});
+      mirrorTableRows('personal_institucional', [created])
+        .then(() => createdPwd && mirrorTableRows('usuarios_credenciales', [{ ...createdPwd, updated_at: new Date().toISOString() }]))
+        .catch(() => {});
       res.status(201).json({ usuario: created });
     } catch {
       res.status(400).json({ error: 'Ya existe un usuario con ese correo institucional o número de cédula.' });
@@ -204,9 +230,13 @@ router.put(
       const updated = db
         .prepare('SELECT id, nombre, email, rol, cedula, cargo, jornada_asignada, telefono, activo, created_at FROM usuarios WHERE id = ?')
         .get(id);
+      const updatedPwd = db.prepare('SELECT id as usuario_id, password_hash FROM usuarios WHERE id = ?').get(id);
 
+      syncAuthorityToConfig(db, updated);
       broadcast('usuarios:updated', { mensaje: `Personal actualizado: ${updated.nombre} (${updated.cargo})` });
-      mirrorTableRows('personal_institucional', [updated]).catch(() => {});
+      mirrorTableRows('personal_institucional', [updated])
+        .then(() => updatedPwd && mirrorTableRows('usuarios_credenciales', [{ ...updatedPwd, updated_at: new Date().toISOString() }]))
+        .catch(() => {});
       res.json({ usuario: updated });
     } catch {
       res.status(400).json({ error: 'Correo o cédula duplicada con otro usuario.' });

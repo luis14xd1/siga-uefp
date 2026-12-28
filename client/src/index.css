@@ -282,7 +282,7 @@
     color: #f1f5f9;
   }
 
-  /* Hoja oficial A4 MINEDUC siempre nítida en papel blanco con texto oscuro */
+  /* Hoja oficial A4 MINEDEC siempre nítida en papel blanco con texto oscuro */
   html.dark .official-paper {
     background-color: #ffffff !important;
     color: #0f172a !important;
@@ -291,7 +291,7 @@
   }
 }
 
-/* Reglas oficiales de impresión A4 para reportes MINEDUC */
+/* Reglas oficiales de impresión A4 para reportes MINEDEC */
 @media print {
   @page {
     size: A4 portrait;

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "SIGA-UEFP · Control de Asistencia Portoviejo",
   "short_name": "SIGA-UEFP",
-  "description": "Sistema de control de asistencias, faltas, atrasos y fugas — Unidad Educativa Fiscal Portoviejo (MINEDUC Ecuador)",
+  "description": "Sistema de control de asistencias, faltas, atrasos y fugas — Unidad Educativa Fiscal Portoviejo (MINEDEC Ecuador)",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

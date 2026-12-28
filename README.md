@@ -1,13 +1,13 @@
 # SIGA-UEFP — Sistema de Control de Asistencia Estudiantil
 **Unidad Educativa Fiscal "Portoviejo"** (Código AMIE: `13H00288` · Zona 4 · Distrito `13D01` · Manabí, Ecuador)
 
-Aplicación web y **app móvil instalable (PWA)** para el control en tiempo real de **asistencias, faltas justificadas e injustificadas, atrasos y fugas** para **2.000+ estudiantes** en jornadas **Matutina y Vespertina** (EGB, BGU Ciencias, Bachillerato Internacional y Bachillerato Técnico), regida por la normativa del **Ministerio de Educación del Ecuador (MINEDUC)**.
+Aplicación web y **app móvil instalable (PWA)** para el control en tiempo real de **asistencias, faltas justificadas e injustificadas, atrasos y fugas** para **2.000+ estudiantes** en jornadas **Matutina y Vespertina** (EGB, BGU Ciencias, Bachillerato Internacional y Bachillerato Técnico), regida por la normativa del **MINEDEC Ecuador**.
 
 ---
 
 ## Capacidades Principales
 
-1. **Normativa MINEDUC Ecuador**:
+1. **Normativa MINEDEC Ecuador**:
    - Control obligatorio diario y por hora de clase (*Art. 170 Reglamento General a la LOEI*, 3 Trimestres Régimen Costa – Galápagos).
    - Justificaciones con validación automática de **48 horas** tras el retorno y competencia legal (**Docente Tutor** 1–2 días vs. **Inspector General / Rectorado** > 2 días, *Arts. 46 y 171*).
    - Control de **Fugas / Abandono** (*Art. 172*): cómputo automático como falta injustificada + notificación obligatoria al representante.
@@ -17,7 +17,7 @@ Aplicación web y **app móvil instalable (PWA)** para el control en tiempo real
    - Agregación SQL por lotes (sin consultas N+1), índices compuestos y paginación del servidor.
    - **Carga Masiva desde Excel (`.xlsx`) o CSV** con plantilla oficial descargable, creación automática de cursos/paralelos y rechazo automático de registros inválidos.
 3. **Escudo Institucional Personalizable**:
-   - Incluye escudo base heráldico UEFP y permite subir el escudo oficial de la institución (PNG/JPG/SVG) desde **Configuración**, aplicándose automáticamente a todos los reportes MINEDUC.
+   - Incluye escudo base heráldico UEFP y permite subir el escudo oficial de la institución (PNG/JPG/SVG) desde **Configuración**, aplicándose automáticamente a todos los reportes MINEDEC.
 4. **Instalable en Teléfonos (Android y iOS — PWA + Modo Offline)**:
    - Barra de navegación móvil inferior, íconos nativos, **código QR de acceso rápido** y **cola offline** automática (si se pierde señal en un aula, las asistencias se guardan en el teléfono y sincronizan al reconectar).
 5. **Sincronización en la Nube en Tiempo Real**:

@@ -121,7 +121,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
       subtitle={
         est
           ? `C.I. ${est.cedula} · ${formatCursoLabel(est)} · Tutor: ${est.tutor_nombre || 'Por asignar'}`
-          : 'Cargando expediente normativo MINEDUC...'
+          : 'Cargando expediente normativo MINEDEC...'
       }
     >
       {loading || !data ? (
@@ -239,7 +239,7 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-rose-600" />
-                Alertas Normativas MINEDUC Activas ({met.alertas.length})
+                Alertas Normativas MINEDEC Activas ({met.alertas.length})
               </p>
               <div className="grid sm:grid-cols-2 gap-2.5">
                 {met.alertas.map((al: any, idx: number) => (

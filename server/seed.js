@@ -408,7 +408,7 @@ function seedDatabase(forceReset = false) {
       }
     }
 
-    // Escenarios normativos MINEDUC realistas
+    // Escenarios normativos MINEDEC realistas
     const estMateo = estByName['Párraga Mendoza Mateo Sebastián'];
     const ciu2Bgu = subjectsByCurso[c2BguA].CIU;
     const mat2Bgu = subjectsByCurso[c2BguA].MAT;
@@ -520,7 +520,7 @@ function seedDatabase(forceReset = false) {
         medio, enviado_por, fecha_envio, acuse_recibo
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insertNotif.run('NOT-2026-0001', estMateo.id, c2BguA, 'ALERTA_10_PORCIENTO', 'Alerta Crítica MINEDUC: Superación del 10% de inasistencias injustificadas', 'Estimada Sra. Rosa Mendoza, la Unidad Educativa Fiscal "Portoviejo" comunica que su representado Mateo Párraga Mendoza supera el 10% de inasistencias injustificadas en Educación para la Ciudadanía.', 'WHATSAPP', uInspector, '2026-12-21 10:25', 1);
+    insertNotif.run('NOT-2026-0001', estMateo.id, c2BguA, 'ALERTA_10_PORCIENTO', 'Alerta Crítica MINEDEC: Superación del 10% de inasistencias injustificadas', 'Estimada Sra. Rosa Mendoza, la Unidad Educativa Fiscal "Portoviejo" comunica que su representado Mateo Párraga Mendoza supera el 10% de inasistencias injustificadas en Educación para la Ciudadanía.', 'WHATSAPP', uInspector, '2026-12-21 10:25', 1);
     insertNotif.run('NOT-2026-0002', estKevin.id, c2BguA, 'CITACION_INSPECCION', 'Citación a Inspección General por reiteración de atrasos', 'Estimado Sr. Héctor Anchundia, se convoca a usted a Inspección General para suscribir Acta de Compromiso por acumulación de 6 atrasos.', 'TELEFONO', uInspector, '2026-12-18 08:30', 1);
 
     db.exec('COMMIT;');

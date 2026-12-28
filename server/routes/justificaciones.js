@@ -196,6 +196,12 @@ router.patch('/:id/resolver', requireAuth, (req, res) => {
   const updated = db.prepare('SELECT * FROM justificaciones WHERE id = ?').get(id);
   broadcast('justificacion:resolved', { mensaje: `Justificación ${updated.codigo_tramite} ${estado} por ${req.user.nombre}` });
   mirrorTableRows('justificaciones', [updated]).catch(() => {});
+  if (estado === 'APROBADA' && registrosActualizados > 0) {
+    const convertedAsist = db.prepare('SELECT * FROM asistencias WHERE justificacion_id = ?').all(id);
+    if (convertedAsist.length > 0) {
+      mirrorTableRows('asistencias', convertedAsist).catch(() => {});
+    }
+  }
 
   res.json({
     justificacion: updated,

@@ -212,6 +212,14 @@ router.patch('/:id/notificar', requireAuth, (req, res) => {
   const updated = db.prepare('SELECT * FROM incidentes_fuga WHERE id = ?').get(id);
   broadcast('fuga:notified', { mensaje: `Fuga ${updated.codigo} notificada al representante legal.` });
   mirrorTableRows('incidentes_fuga', [updated]).catch(() => {});
+  if (fuga.asistencia_id) {
+    const updatedAsis = db.prepare('SELECT * FROM asistencias WHERE id = ?').get(fuga.asistencia_id);
+    if (updatedAsis) mirrorTableRows('asistencias', [updatedAsis]).catch(() => {});
+  }
+  const latestNotif = db
+    .prepare('SELECT * FROM notificaciones_representante WHERE estudiante_id = ? ORDER BY id DESC LIMIT 1')
+    .get(fuga.estudiante_id);
+  if (latestNotif) mirrorTableRows('notificaciones_representante', [latestNotif]).catch(() => {});
   res.json({ fuga: updated });
 });
 

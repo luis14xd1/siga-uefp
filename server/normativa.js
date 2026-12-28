@@ -1,7 +1,7 @@
 /**
- * Motor Normativo MINEDUC Ecuador — Optimizado para 2.000+ estudiantes
+ * Motor Normativo MINEDEC Ecuador — Optimizado para 2.000+ estudiantes
  * Basado en LOEI, Reglamento General (Decreto Ejecutivo N.° 675 y reformas)
- * y Acuerdo Ministerial MINEDUC-MINEDUC-2024-00031-A (3 Trimestres).
+ * y normativa vigente de 3 Trimestres.
  */
 
 function getConfig(db) {

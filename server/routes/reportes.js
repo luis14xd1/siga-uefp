@@ -5,7 +5,7 @@ const { computeBatchStudentMetrics, getConfig } = require('../normativa');
 
 const router = express.Router();
 
-// 1. Matriz Mensual de Asistencia por Curso (Formato Oficial MINEDUC)
+// 1. Matriz Mensual de Asistencia por Curso (Formato Oficial MINEDEC)
 router.get('/matriz-mensual', requireAuth, (req, res) => {
   const db = getDb();
   const cursoId = Number(req.query.curso_id);
@@ -80,7 +80,7 @@ router.get('/matriz-mensual', requireAuth, (req, res) => {
   res.json({ config, curso, mes, fechas, filas });
 });
 
-// 2. Informe Consolidado Trimestral / Anual MINEDUC (Motor masivo O(N) para 2.000+ estudiantes)
+// 2. Informe Consolidado Trimestral / Anual MINEDEC (Motor masivo O(N) para 2.000+ estudiantes)
 router.get('/consolidado-trimestral', requireAuth, (req, res) => {
   const db = getDb();
   const config = getConfig(db);
@@ -235,11 +235,22 @@ router.get('/export-csv', requireAuth, (req, res) => {
     return `"${s.replace(/"/g, '""')}"`;
   };
 
-  let filename = `reporte-mineduc-uefp-${new Date().toISOString().slice(0, 10)}.csv`;
+  let filename = `reporte-minedec-uefp-${new Date().toISOString().slice(0, 10)}.csv`;
   const lines = [];
 
-  lines.push([`MINISTERIO DE EDUCACIÓN DEL ECUADOR — ${config.nombre} (AMIE: ${config.codigo_amie})`].map(escapeCsv).join(';'));
-  lines.push([`Zona: ${config.zona}`, `Distrito: ${config.distrito}`, `Año Lectivo: ${config.anio_lectivo}`, `Régimen: ${config.regimen}`].map(escapeCsv).join(';'));
+  lines.push([`MINEDEC ECUADOR — ${config.nombre} (AMIE: ${config.codigo_amie})`].map(escapeCsv).join(';'));
+  lines.push(
+    [
+      `Zona: ${config.zona}`,
+      `Distrito: ${config.distrito}`,
+      `Año Lectivo: ${config.anio_lectivo}`,
+      `Régimen: ${config.regimen}`,
+      `Inspector General: ${config.inspector_general_nombre}`,
+      `Rector/a: ${config.rector_nombre}`,
+    ]
+      .map(escapeCsv)
+      .join(';')
+  );
   lines.push('');
 
   if (tipo === 'fugas') {
@@ -273,7 +284,7 @@ router.get('/export-csv', requireAuth, (req, res) => {
       );
     }
   } else {
-    filename = `consolidado-asistencia-mineduc-uefp-${new Date().toISOString().slice(0, 10)}.csv`;
+    filename = `consolidado-asistencia-minedec-uefp-${new Date().toISOString().slice(0, 10)}.csv`;
     lines.push(
       [
         'N°', 'Cédula', 'Apellidos y Nombres', 'Curso', 'Especialidad', 'Jornada', 'Representante Legal', 'Teléfono',

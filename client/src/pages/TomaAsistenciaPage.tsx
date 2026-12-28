@@ -444,7 +444,7 @@ export const TomaAsistenciaPage: React.FC<TomaAsistenciaPageProps> = ({ user, on
             <div className="mt-1 pt-2 border-t border-emerald-200/80 space-y-1.5">
               <p className="font-bold text-rose-800 flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
-                Alertas normativas MINEDUC activadas en esta sesión:
+                Alertas normativas MINEDEC activadas en esta sesión:
               </p>
               {alertasPostGuardado.map((al, i) => (
                 <div key={i} className="bg-white/80 rounded-lg px-3 py-2 border border-rose-200 text-slate-800 flex items-center justify-between gap-2">
@@ -645,7 +645,7 @@ export const TomaAsistenciaPage: React.FC<TomaAsistenciaPageProps> = ({ user, on
         )}
       </div>
 
-      {/* Leyenda oficial MINEDUC */}
+      {/* Leyenda oficial MINEDEC */}
       <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 px-1">
         <span className="font-bold text-slate-700">Códigos oficiales:</span>
         {ESTADOS_ORDER.map((c) => (

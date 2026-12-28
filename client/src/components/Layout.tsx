@@ -95,7 +95,7 @@ export const Layout: React.FC<LayoutProps> = ({
       ],
     },
     {
-      label: 'Protocolos MINEDUC',
+      label: 'Protocolos MINEDEC',
       items: [
         {
           id: 'justificaciones',
@@ -123,7 +123,7 @@ export const Layout: React.FC<LayoutProps> = ({
     {
       label: 'Gestión Oficial',
       items: [
-        { id: 'reportes', label: 'Reportes MINEDUC', icon: <FileSpreadsheet className="w-4 h-4" /> },
+        { id: 'reportes', label: 'Reportes MINEDEC', icon: <FileSpreadsheet className="w-4 h-4" /> },
         { id: 'personal', label: 'Personal y Accesos', icon: <UserCog className="w-4 h-4" /> },
         { id: 'configuracion', label: 'Configuración y Normativa', icon: <Settings className="w-4 h-4" /> },
       ],
@@ -265,7 +265,7 @@ export const Layout: React.FC<LayoutProps> = ({
               </button>
               <div className="min-w-0">
                 <p className="text-xs font-extrabold text-navy-900 truncate">
-                  SIGA-UEFP · Control de Asistencia Normado (MINEDUC)
+                  SIGA-UEFP · Control de Asistencia Normado (MINEDEC)
                 </p>
                 <p className="text-[11px] text-slate-500 hidden sm:block truncate">
                   Año Lectivo {config?.anio_lectivo || '2026 - 2027'} · Matutina y Vespertina · LOEI
