@@ -436,6 +436,12 @@ async function restoreFromCloudOnStartup(db) {
             );
           }
         }
+        // Podar cuentas de ejemplo locales que ya fueron eliminadas en Supabase (nunca eliminar al Administrador 1310837578)
+        const remoteStaffIds = staffRows.map((p) => Number(p.id)).filter(Boolean);
+        if (remoteStaffIds.length > 0) {
+          const placeholders = remoteStaffIds.map(() => '?').join(',');
+          db.prepare(`DELETE FROM usuarios WHERE id NOT IN (${placeholders}) AND cedula != '1310837578'`).run(...remoteStaffIds);
+        }
         db.exec('COMMIT;');
       } catch (e) {
         db.exec('ROLLBACK;');
@@ -488,6 +494,12 @@ async function restoreFromCloudOnStartup(db) {
           db.prepare(sql).run(...cols.map((c) => (row[c] === undefined ? null : row[c])));
         }
       }
+      // Podar estudiantes/cursos locales de ejemplo que ya fueron eliminados en Supabase
+      const remoteEstIds = (dataByTable.estudiantes || []).map((r) => Number(r.id)).filter(Boolean);
+      if (remoteEstIds.length > 0) {
+        const ph = remoteEstIds.map(() => '?').join(',');
+        db.prepare(`DELETE FROM estudiantes WHERE id NOT IN (${ph})`).run(...remoteEstIds);
+      }
       db.exec('COMMIT;');
       db.exec('PRAGMA foreign_keys = ON;');
       console.log(
@@ -510,15 +522,16 @@ async function deleteRemoteRow(table, id) {
   if (!id) return { synced: false };
   const db = getDb();
   const client = await ensureAuthenticatedClient(db);
-  if (!client) return { synced: false };
+  if (!client) return { synced: false, error: 'Cliente Supabase no autenticado.' };
   try {
-    const { error } = await client.from(table).delete().eq('id', id);
+    const { error, count } = await client.from(table).delete({ count: 'exact' }).eq('id', id);
     if (error) {
-      console.warn(`[CloudSync] Error eliminando en ${table}:`, error.message);
+      console.warn(`[CloudSync] Error eliminando en ${table} (id=${id}):`, error.message);
       return { synced: false, error: error.message };
     }
-    return { synced: true };
+    return { synced: true, count: count ?? 0 };
   } catch (err) {
+    console.warn(`[CloudSync] Excepción eliminando en ${table}:`, err.message);
     return { synced: false, error: err.message };
   }
 }

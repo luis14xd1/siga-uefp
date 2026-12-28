@@ -266,10 +266,29 @@ router.delete(
     if (existing.rol === 'ADMINISTRADOR') {
       return res.status(400).json({ error: 'No se puede eliminar una cuenta con rol Administrador.' });
     }
-    db.prepare('DELETE FROM usuarios WHERE id = ?').run(id);
-    await deleteRemoteRow('personal_institucional', id).catch(() => {});
+    db.exec('BEGIN TRANSACTION;');
+    try {
+      db.prepare('UPDATE cursos SET tutor_id = NULL WHERE tutor_id = ?').run(id);
+      db.prepare('UPDATE cursos SET inspector_id = NULL WHERE inspector_id = ?').run(id);
+      db.prepare('UPDATE asignaturas SET docente_id = NULL WHERE docente_id = ?').run(id);
+      db.prepare('UPDATE asistencias SET registrado_por = NULL WHERE registrado_por = ?').run(id);
+      db.prepare('UPDATE justificaciones SET registrado_por = NULL WHERE registrado_por = ?').run(id);
+      db.prepare('UPDATE justificaciones SET revisado_por = NULL WHERE revisado_por = ?').run(id);
+      db.prepare('UPDATE incidentes_fuga SET reportado_por = NULL WHERE reportado_por = ?').run(id);
+      db.prepare('UPDATE incidentes_fuga SET notificado_por = NULL WHERE notificado_por = ?').run(id);
+      db.prepare('UPDATE actas_compromiso SET emitido_por = NULL WHERE emitido_por = ?').run(id);
+      db.prepare('UPDATE derivaciones_dece SET derivado_por = NULL WHERE derivado_por = ?').run(id);
+      db.prepare('UPDATE derivaciones_dece SET asignado_a = NULL WHERE asignado_a = ?').run(id);
+      db.prepare('UPDATE notificaciones_representante SET enviado_por = NULL WHERE enviado_por = ?').run(id);
+      db.prepare('DELETE FROM usuarios WHERE id = ?').run(id);
+      db.exec('COMMIT;');
+    } catch (err) {
+      db.exec('ROLLBACK;');
+      return res.status(500).json({ error: 'No se pudo eliminar la cuenta: ' + err.message });
+    }
+    const cloudRes = await deleteRemoteRow('personal_institucional', id).catch(() => ({ synced: false }));
     broadcast('usuarios:deleted', { mensaje: `Cuenta eliminada: ${existing.nombre}` });
-    res.json({ ok: true, id });
+    res.json({ ok: true, id, cloud_synced: Boolean(cloudRes?.synced) });
   }
 );
 

@@ -65,6 +65,9 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const canManage = user.rol === 'ADMINISTRADOR';
 
@@ -164,16 +167,21 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
     }
   };
 
-  const handleDelete = async (u: any) => {
-    if (!window.confirm(`¿Eliminar la cuenta de ${u.nombre} (${u.cargo})? Esta acción se sincronizará en la nube.`)) {
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
     try {
-      await apiFetch(`/api/auth/usuarios/${u.id}`, { method: 'DELETE' });
-      setToast(`Cuenta de ${u.nombre} eliminada correctamente.`);
+      await apiFetch(`/api/auth/usuarios/${deleteTarget.id}`, { method: 'DELETE' });
+      const deletedName = deleteTarget.nombre;
+      setUsuarios((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      setToast(`Cuenta de ${deletedName} eliminada y sincronizada en la nube.`);
       await loadUsuarios();
     } catch (err: any) {
-      setToast(`Error: ${err.message}`);
+      setDeleteError(err.message || 'No se pudo eliminar la cuenta.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -329,7 +337,11 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
                       </button>
                       {canManage && u.rol !== 'ADMINISTRADOR' && u.id !== user.id && (
                         <button
-                          onClick={() => handleDelete(u)}
+                          type="button"
+                          onClick={() => {
+                            setDeleteError('');
+                            setDeleteTarget(u);
+                          }}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold"
                         >
                           <Trash2 className="w-3.5 h-3.5" /> Eliminar
@@ -609,6 +621,55 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal Confirmar Eliminación de Personal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Confirmar Eliminación de Personal"
+        subtitle="Esta acción elimina la cuenta del sistema local y de Supabase Cloud"
+        size="md"
+      >
+        {deleteTarget && (
+          <div className="space-y-4 text-xs">
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                {deleteError}
+              </div>
+            )}
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+              <p className="font-extrabold text-rose-900">
+                ¿Está seguro de eliminar a {deleteTarget.nombre}?
+              </p>
+              <p className="text-rose-800">
+                Rol: <strong>{ROL_LABELS[deleteTarget.rol as RolUsuario] || deleteTarget.rol}</strong> · Cargo: {deleteTarget.cargo} · C.I. {deleteTarget.cedula}
+              </p>
+              <p className="text-rose-700 text-[11px]">
+                Los registros históricos de asistencia de los estudiantes se conservan intactos.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-600"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold disabled:opacity-60"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deleting ? 'Eliminando...' : 'Sí, Eliminar Cuenta'}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

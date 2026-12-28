@@ -3,7 +3,7 @@ const { getDb } = require('../db');
 const { requireAuth, requireRoles } = require('../auth');
 const { computeBatchStudentMetrics, computeStudentNormativeMetrics } = require('../normativa');
 const { broadcast } = require('../realtime');
-const { mirrorTableRows } = require('../cloudSync');
+const { mirrorTableRows, deleteRemoteRow } = require('../cloudSync');
 
 const router = express.Router();
 
@@ -286,6 +286,26 @@ router.put('/:id', requireAuth, requireRoles('ADMINISTRADOR'), (req, res) => {
   broadcast('estudiantes:updated', { mensaje: `Datos actualizados: ${updated.apellidos} ${updated.nombres}` });
   mirrorTableRows('estudiantes', [updated]).catch(() => {});
   res.json({ estudiante: updated });
+});
+
+// Eliminar estudiante (EXCLUSIVO ADMINISTRADOR, sincronizado con Supabase Cloud)
+router.delete('/:id', requireAuth, requireRoles('ADMINISTRADOR'), async (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT id, apellidos, nombres, cedula FROM estudiantes WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Estudiante no encontrado.' });
+
+  try {
+    db.prepare('DELETE FROM estudiantes WHERE id = ?').run(id);
+  } catch (err) {
+    return res.status(500).json({ error: 'No se pudo eliminar el estudiante: ' + err.message });
+  }
+
+  const cloudRes = await deleteRemoteRow('estudiantes', id).catch(() => ({ synced: false }));
+  broadcast('estudiantes:deleted', {
+    mensaje: `Estudiante eliminado: ${existing.apellidos} ${existing.nombres}`,
+  });
+  res.json({ ok: true, id, cloud_synced: Boolean(cloudRes?.synced) });
 });
 
 module.exports = router;

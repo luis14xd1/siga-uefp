@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   ChevronLeft,
   ChevronRight,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { Curso, EstudianteResumen, User } from '../types';
@@ -36,6 +37,9 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
 
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<EstudianteResumen | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const [form, setForm] = useState({
     cedula: '',
@@ -91,7 +95,24 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
 
   useEffect(() => {
     const t = setTimeout(() => loadData(page), 180);
-    return () => clearTimeout(t);
+    const handleConfirmDeleteStudent = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await apiFetch(`/api/estudiantes/${deleteTarget.id}`, { method: 'DELETE' });
+      setEstudiantes((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      await loadData(page);
+      onDataChanged?.();
+    } catch (err: any) {
+      setDeleteError(err.message || 'No se pudo eliminar el estudiante.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return () => clearTimeout(t);
   }, [q, cursoId, jornada, riesgo, page]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -122,6 +143,23 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
       setFormError(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteStudent = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await apiFetch(`/api/estudiantes/${deleteTarget.id}`, { method: 'DELETE' });
+      setEstudiantes((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      await loadData(page);
+      onDataChanged?.();
+    } catch (err: any) {
+      setDeleteError(err.message || 'No se pudo eliminar el estudiante.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -320,12 +358,27 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => onOpenStudent(e.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-900 font-bold border border-navy-200 transition"
-                      >
-                        <Eye className="w-3.5 h-3.5" /> Expediente
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => onOpenStudent(e.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-900 font-bold border border-navy-200 transition"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> Expediente
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteError('');
+                              setDeleteTarget(e);
+                            }}
+                            title="Eliminar estudiante"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -479,6 +532,55 @@ export const EstudiantesPage: React.FC<EstudiantesPageProps> = ({ user, onOpenSt
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal Confirmar Eliminación de Estudiante */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Confirmar Eliminación de Estudiante"
+        subtitle="Acción exclusiva del Administrador · Se sincroniza en Supabase Cloud y todos los dispositivos"
+        size="md"
+      >
+        {deleteTarget && (
+          <div className="space-y-4 text-xs">
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                {deleteError}
+              </div>
+            )}
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+              <p className="font-extrabold text-rose-900">
+                ¿Está seguro de eliminar a {deleteTarget.apellidos} {deleteTarget.nombres}?
+              </p>
+              <p className="text-rose-800">
+                C.I. {deleteTarget.cedula} · {deleteTarget.grado} &ldquo;{deleteTarget.paralelo}&rdquo; ({deleteTarget.jornada})
+              </p>
+              <p className="text-rose-700 text-[11px]">
+                Se eliminará su ficha y su historial asociado de asistencias, justificaciones y fugas en la nube.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-600"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDeleteStudent}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold disabled:opacity-60"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deleting ? 'Eliminando...' : 'Sí, Eliminar Estudiante'}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
