@@ -29,10 +29,61 @@ const ROLES_LIST: RolUsuario[] = [
   'INSPECTOR_GENERAL',
   'SUBINSPECTOR_GENERAL',
   'INSPECTOR',
+  'DECE',
   'DOCENTE_TUTOR',
   'DOCENTE',
-  'DECE',
 ];
+
+const ROLE_RANK: Record<string, number> = {
+  ADMINISTRADOR: 0,
+  RECTOR: 1,
+  VICERRECTOR: 2,
+  INSPECTOR_GENERAL: 3,
+  SUBINSPECTOR_GENERAL: 4,
+  INSPECTOR: 5,
+  DECE: 6,
+  DOCENTE_TUTOR: 7,
+  DOCENTE: 8,
+};
+
+const JORNADA_RANK: Record<string, number> = {
+  Ambas: 0,
+  Matutina: 1,
+  Vespertina: 2,
+};
+
+const HIERARCHY_GROUPS: { id: string; titulo: string; roles: RolUsuario[] }[] = [
+  {
+    id: 'directivos',
+    titulo: '1. Administración y Autoridades Directivas',
+    roles: ['ADMINISTRADOR', 'RECTOR', 'VICERRECTOR'],
+  },
+  {
+    id: 'inspeccion',
+    titulo: '2. Inspección General e Inspectores de Curso',
+    roles: ['INSPECTOR_GENERAL', 'SUBINSPECTOR_GENERAL', 'INSPECTOR'],
+  },
+  {
+    id: 'dece',
+    titulo: '3. Departamento de Consejería Estudiantil (DECE)',
+    roles: ['DECE'],
+  },
+  {
+    id: 'docentes',
+    titulo: '4. Planta Docente (Tutores y Asignaturas)',
+    roles: ['DOCENTE_TUTOR', 'DOCENTE'],
+  },
+];
+
+function sortByHierarchy(list: any[]) {
+  return [...list].sort((a, b) => {
+    const rDiff = (ROLE_RANK[a.rol] ?? 99) - (ROLE_RANK[b.rol] ?? 99);
+    if (rDiff !== 0) return rDiff;
+    const jDiff = (JORNADA_RANK[a.jornada_asignada || 'Ambas'] ?? 3) - (JORNADA_RANK[b.jornada_asignada || 'Ambas'] ?? 3);
+    if (jDiff !== 0) return jDiff;
+    return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
+  });
+}
 
 export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
   const [tab, setTab] = useState<'directorio' | 'bitacora'>('directorio');
@@ -79,7 +130,7 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
       if (filtroRol !== 'TODOS') usp.set('rol', filtroRol);
       if (filtroJornada !== 'TODAS') usp.set('jornada', filtroJornada);
       const res = await apiFetch<{ usuarios: any[] }>(`/api/auth/usuarios?${usp.toString()}`);
-      setUsuarios(res.usuarios);
+      setUsuarios(sortByHierarchy(res.usuarios));
     } finally {
       setLoading(false);
     }
@@ -290,87 +341,109 @@ export const PersonalPage: React.FC<PersonalPageProps> = ({ user }) => {
             </select>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-3.5">
-            {loading ? (
-              <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-                Cargando directorio institucional...
-              </div>
-            ) : (
-              usuarios.map((u) => (
-                <div
-                  key={u.id}
-                  className={`bg-white rounded-2xl border p-5 shadow-sm transition ${
-                    u.activo ? 'border-slate-200' : 'border-rose-200 opacity-70'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                        <StatusPill label={ROL_LABELS[u.rol as RolUsuario] || u.rol} tone={roleTone(u.rol)} />
-                        <StatusPill label={`Jornada: ${u.jornada_asignada || 'Ambas'}`} tone="slate" />
-                        {!u.activo && <StatusPill label="INACTIVO" tone="rose" />}
-                      </div>
-                      <h3 className="text-sm font-extrabold text-navy-900 truncate">{u.nombre}</h3>
-                      <p className="text-xs font-semibold text-slate-700">{u.cargo}</p>
-                      <p className="text-[11px] text-slate-500 font-mono mt-1">
-                        C.I. {u.cedula} · {u.email} {u.telefono ? `· ${u.telefono}` : ''}
-                      </p>
+          {loading ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              Cargando directorio institucional...
+            </div>
+          ) : usuarios.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              No se encontró personal con los filtros seleccionados.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {HIERARCHY_GROUPS.map((group) => {
+                const members = sortByHierarchy(usuarios.filter((u) => group.roles.includes(u.rol)));
+                if (members.length === 0) return null;
+                return (
+                  <div key={group.id} className="space-y-2.5">
+                    <div className="flex items-center justify-between px-1">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-navy-900">
+                        {group.titulo}
+                      </h3>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-navy-50 text-navy-900 border border-navy-200 tabular-nums">
+                        {members.length}
+                      </span>
                     </div>
+                    <div className="grid md:grid-cols-2 gap-3.5">
+                      {members.map((u) => (
+                        <div
+                          key={u.id}
+                          className={`bg-white rounded-2xl border p-5 shadow-sm transition ${
+                            u.activo ? 'border-slate-200' : 'border-rose-200 opacity-70'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                <StatusPill label={ROL_LABELS[u.rol as RolUsuario] || u.rol} tone={roleTone(u.rol)} />
+                                <StatusPill label={`Jornada: ${u.jornada_asignada || 'Ambas'}`} tone="slate" />
+                                {!u.activo && <StatusPill label="INACTIVO" tone="rose" />}
+                              </div>
+                              <h3 className="text-sm font-extrabold text-navy-900 truncate">{u.nombre}</h3>
+                              <p className="text-xs font-semibold text-slate-700">{u.cargo}</p>
+                              <p className="text-[11px] text-slate-500 font-mono mt-1">
+                                C.I. {u.cedula} · {u.email} {u.telefono ? `· ${u.telefono}` : ''}
+                              </p>
+                            </div>
 
-                    <div className="flex flex-col gap-1.5 shrink-0">
-                      {canManage && (
-                        <button
-                          onClick={() => openEdit(u)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" /> Editar
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          setAuditUserId(String(u.id));
-                          setTab('bitacora');
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 text-[11px] font-bold"
-                      >
-                        <History className="w-3.5 h-3.5" /> Actividad
-                      </button>
-                      {canManage && u.rol !== 'ADMINISTRADOR' && u.id !== user.id && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDeleteError('');
-                            setDeleteTarget(u);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Eliminar
-                        </button>
-                      )}
+                            <div className="flex flex-col gap-1.5 shrink-0">
+                              {canManage && (
+                                <button
+                                  onClick={() => openEdit(u)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" /> Editar
+                                </button>
+                              )}
+                              <button
+                                onClick={() => {
+                                  setAuditUserId(String(u.id));
+                                  setTab('bitacora');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-50 hover:bg-navy-100 text-navy-900 border border-navy-200 text-[11px] font-bold"
+                              >
+                                <History className="w-3.5 h-3.5" /> Actividad
+                              </button>
+                              {canManage && u.rol !== 'ADMINISTRADOR' && u.id !== user.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDeleteError('');
+                                    setDeleteTarget(u);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Contadores de responsabilidad */}
+                          <div className="mt-3.5 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center text-[11px]">
+                            <div className="bg-emerald-50/70 rounded-lg py-1.5 px-2">
+                              <p className="font-extrabold text-emerald-800 tabular-nums">{u.sesiones_asistencia_tomadas || 0}</p>
+                              <p className="text-emerald-700 text-[10px]">Asistencias</p>
+                            </div>
+                            <div className="bg-sky-50/70 rounded-lg py-1.5 px-2">
+                              <p className="font-extrabold text-sky-800 tabular-nums">
+                                {(u.justificaciones_resueltas || 0) + (u.justificaciones_ingresadas || 0)}
+                              </p>
+                              <p className="text-sky-700 text-[10px]">Justificaciones</p>
+                            </div>
+                            <div className="bg-purple-50/70 rounded-lg py-1.5 px-2">
+                              <p className="font-extrabold text-purple-800 tabular-nums">{u.fugas_reportadas || 0}</p>
+                              <p className="text-purple-700 text-[10px]">Fugas report.</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-
-                  {/* Contadores de responsabilidad */}
-                  <div className="mt-3.5 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center text-[11px]">
-                    <div className="bg-emerald-50/70 rounded-lg py-1.5 px-2">
-                      <p className="font-extrabold text-emerald-800 tabular-nums">{u.sesiones_asistencia_tomadas || 0}</p>
-                      <p className="text-emerald-700 text-[10px]">Asistencias</p>
-                    </div>
-                    <div className="bg-sky-50/70 rounded-lg py-1.5 px-2">
-                      <p className="font-extrabold text-sky-800 tabular-nums">
-                        {(u.justificaciones_resueltas || 0) + (u.justificaciones_ingresadas || 0)}
-                      </p>
-                      <p className="text-sky-700 text-[10px]">Justificaciones</p>
-                    </div>
-                    <div className="bg-purple-50/70 rounded-lg py-1.5 px-2">
-                      <p className="font-extrabold text-purple-800 tabular-nums">{u.fugas_reportadas || 0}</p>
-                      <p className="text-purple-700 text-[10px]">Fugas report.</p>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </>
       ) : (
         <div className="space-y-4">

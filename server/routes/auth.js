@@ -123,11 +123,13 @@ router.get('/usuarios', requireAuth, (req, res) => {
           WHEN 'INSPECTOR_GENERAL' THEN 3
           WHEN 'SUBINSPECTOR_GENERAL' THEN 4
           WHEN 'INSPECTOR' THEN 5
-          WHEN 'DOCENTE_TUTOR' THEN 6
-          WHEN 'DOCENTE' THEN 7
-          ELSE 8
+          WHEN 'DECE' THEN 6
+          WHEN 'DOCENTE_TUTOR' THEN 7
+          WHEN 'DOCENTE' THEN 8
+          ELSE 9
         END,
-        u.nombre
+        CASE u.jornada_asignada WHEN 'Ambas' THEN 0 WHEN 'Matutina' THEN 1 ELSE 2 END,
+        u.nombre COLLATE NOCASE
     `)
     .all(...params);
 

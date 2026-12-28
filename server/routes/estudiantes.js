@@ -252,40 +252,204 @@ router.post('/', requireAuth, requireRoles('ADMINISTRADOR'), (req, res) => {
   }
 });
 
-router.put('/:id', requireAuth, requireRoles('ADMINISTRADOR'), (req, res) => {
+function normalizeSubjectName(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Traslada a un estudiante a otro curso/paralelo/jornada preservando 100% de su historial
+ * (asistencias, faltas, atrasos, fugas, justificaciones, actas, DECE y notificaciones)
+ * y remapeando sus asignaturas equivalentes para mantener exacta la Regla del 10% MINEDEC.
+ */
+function transferStudentCourseAtomic(db, estudianteId, newCursoId) {
+  const existing = db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(estudianteId);
+  if (!existing) throw new Error('Estudiante no encontrado.');
+  const targetCurso = db.prepare('SELECT * FROM cursos WHERE id = ? AND activo = 1').get(newCursoId);
+  if (!targetCurso) throw new Error('El curso/paralelo de destino no existe o está inactivo.');
+
+  const oldCursoId = Number(existing.curso_id);
+  if (oldCursoId === Number(newCursoId)) {
+    return { moved: false, targetCurso, counts: {} };
+  }
+
+  const oldAsigs = db.prepare('SELECT id, codigo, nombre FROM asignaturas WHERE curso_id = ?').all(oldCursoId);
+  const newAsigs = db.prepare('SELECT id, codigo, nombre FROM asignaturas WHERE curso_id = ? AND activo = 1').all(newCursoId);
+
+  const newByCode = new Map();
+  const newByName = new Map();
+  for (const a of newAsigs) {
+    if (a.codigo) newByCode.set(String(a.codigo).trim().toUpperCase(), a.id);
+    newByName.set(normalizeSubjectName(a.nombre), a.id);
+  }
+
+  const asigMap = new Map();
+  for (const oa of oldAsigs) {
+    const byCode = oa.codigo ? newByCode.get(String(oa.codigo).trim().toUpperCase()) : null;
+    const byName = newByName.get(normalizeSubjectName(oa.nombre)) || null;
+    asigMap.set(oa.id, byCode || byName || null);
+  }
+
+  const counts = {
+    asistencias: 0,
+    justificaciones: 0,
+    fugas: 0,
+    actas: 0,
+    dece: 0,
+    notificaciones: 0,
+  };
+
+  db.exec('BEGIN TRANSACTION;');
+  try {
+    db.prepare('UPDATE estudiantes SET curso_id = ? WHERE id = ?').run(newCursoId, estudianteId);
+
+    // Migrar asistencias remapeando asignatura_id al equivalente en el nuevo curso
+    const asisRows = db.prepare('SELECT id, asignatura_id, fecha, hora_clase FROM asistencias WHERE estudiante_id = ?').all(estudianteId);
+    const updAsis = db.prepare('UPDATE asistencias SET curso_id = ?, asignatura_id = ?, updated_at = datetime(\'now\', \'localtime\') WHERE id = ?');
+    const checkCollision = db.prepare(
+      'SELECT id FROM asistencias WHERE estudiante_id = ? AND fecha = ? AND COALESCE(asignatura_id, 0) = ? AND hora_clase = ? AND id != ?'
+    );
+    for (const r of asisRows) {
+      let nextAsig = r.asignatura_id ? (asigMap.has(r.asignatura_id) ? asigMap.get(r.asignatura_id) : null) : null;
+      if (checkCollision.get(estudianteId, r.fecha, nextAsig || 0, r.hora_clase, r.id)) {
+        // Evitar violación de índice único si ya había otro registro sin asignatura en la misma fecha/hora
+        nextAsig = r.asignatura_id;
+      }
+      updAsis.run(newCursoId, nextAsig, r.id);
+      counts.asistencias += 1;
+    }
+
+    // Migrar fugas remapeando asignatura_id
+    const fugaRows = db.prepare('SELECT id, asignatura_id FROM incidentes_fuga WHERE estudiante_id = ?').all(estudianteId);
+    const updFuga = db.prepare('UPDATE incidentes_fuga SET curso_id = ?, asignatura_id = ? WHERE id = ?');
+    for (const f of fugaRows) {
+      const nextAsig = f.asignatura_id ? (asigMap.has(f.asignatura_id) ? asigMap.get(f.asignatura_id) : null) : null;
+      updFuga.run(newCursoId, nextAsig, f.id);
+      counts.fugas += 1;
+    }
+
+    counts.justificaciones = Number(db.prepare('UPDATE justificaciones SET curso_id = ? WHERE estudiante_id = ?').run(newCursoId, estudianteId).changes || 0);
+    counts.actas = Number(db.prepare('UPDATE actas_compromiso SET curso_id = ? WHERE estudiante_id = ?').run(newCursoId, estudianteId).changes || 0);
+    counts.dece = Number(db.prepare('UPDATE derivaciones_dece SET curso_id = ? WHERE estudiante_id = ?').run(newCursoId, estudianteId).changes || 0);
+    counts.notificaciones = Number(db.prepare('UPDATE notificaciones_representante SET curso_id = ? WHERE estudiante_id = ?').run(newCursoId, estudianteId).changes || 0);
+
+    db.exec('COMMIT;');
+  } catch (err) {
+    db.exec('ROLLBACK;');
+    throw err;
+  }
+
+  return { moved: true, oldCursoId, targetCurso, counts };
+}
+
+async function mirrorStudentTransferToCloud(db, estudianteId) {
+  const est = db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(estudianteId);
+  if (est) await mirrorTableRows('estudiantes', [est]).catch(() => {});
+  const tables = [
+    'asistencias',
+    'justificaciones',
+    'incidentes_fuga',
+    'actas_compromiso',
+    'derivaciones_dece',
+    'notificaciones_representante',
+  ];
+  for (const t of tables) {
+    const rows = db.prepare(`SELECT * FROM ${t} WHERE estudiante_id = ?`).all(estudianteId);
+    if (rows.length > 0) {
+      await mirrorTableRows(t, rows).catch(() => {});
+    }
+  }
+}
+
+router.put('/:id', requireAuth, requireRoles('ADMINISTRADOR'), async (req, res) => {
   const db = getDb();
   const id = Number(req.params.id);
   const b = req.body || {};
   const existing = db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Estudiante no encontrado.' });
 
-  db.prepare(`
-    UPDATE estudiantes SET
-      apellidos = ?, nombres = ?, fecha_nacimiento = ?, genero = ?, curso_id = ?, direccion = ?,
-      representante_nombre = ?, representante_cedula = ?, representante_parentesco = ?,
-      representante_telefono = ?, representante_email = ?, estado = ?, observaciones_medicas = ?
-    WHERE id = ?
-  `).run(
-    b.apellidos ?? existing.apellidos,
-    b.nombres ?? existing.nombres,
-    b.fecha_nacimiento ?? existing.fecha_nacimiento,
-    b.genero ?? existing.genero,
-    b.curso_id ? Number(b.curso_id) : existing.curso_id,
-    b.direccion ?? existing.direccion,
-    b.representante_nombre ?? existing.representante_nombre,
-    b.representante_cedula ?? existing.representante_cedula,
-    b.representante_parentesco ?? existing.representante_parentesco,
-    b.representante_telefono ?? existing.representante_telefono,
-    b.representante_email ?? existing.representante_email,
-    b.estado ?? existing.estado,
-    b.observaciones_medicas ?? existing.observaciones_medicas,
-    id
-  );
+  const requestedCursoId = b.curso_id ? Number(b.curso_id) : Number(existing.curso_id);
+  const courseChanged = requestedCursoId !== Number(existing.curso_id);
+
+  try {
+    db.prepare(`
+      UPDATE estudiantes SET
+        cedula = ?, apellidos = ?, nombres = ?, fecha_nacimiento = ?, genero = ?, direccion = ?,
+        representante_nombre = ?, representante_cedula = ?, representante_parentesco = ?,
+        representante_telefono = ?, representante_email = ?, estado = ?, observaciones_medicas = ?
+      WHERE id = ?
+    `).run(
+      b.cedula ? String(b.cedula).trim() : existing.cedula,
+      b.apellidos ?? existing.apellidos,
+      b.nombres ?? existing.nombres,
+      b.fecha_nacimiento ?? existing.fecha_nacimiento,
+      b.genero ?? existing.genero,
+      b.direccion ?? existing.direccion,
+      b.representante_nombre ?? existing.representante_nombre,
+      b.representante_cedula ?? existing.representante_cedula,
+      b.representante_parentesco ?? existing.representante_parentesco,
+      b.representante_telefono ?? existing.representante_telefono,
+      b.representante_email ?? existing.representante_email,
+      b.estado ?? existing.estado,
+      b.observaciones_medicas ?? existing.observaciones_medicas,
+      id
+    );
+  } catch {
+    return res.status(400).json({ error: 'No se pudo actualizar. Verifique que la cédula no esté duplicada.' });
+  }
+
+  let transferResult = null;
+  if (courseChanged) {
+    try {
+      transferResult = transferStudentCourseAtomic(db, id, requestedCursoId);
+      await mirrorStudentTransferToCloud(db, id);
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  } else {
+    const row = db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(id);
+    await mirrorTableRows('estudiantes', [row]).catch(() => {});
+  }
 
   const updated = db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(id);
-  broadcast('estudiantes:updated', { mensaje: `Datos actualizados: ${updated.apellidos} ${updated.nombres}` });
-  mirrorTableRows('estudiantes', [updated]).catch(() => {});
-  res.json({ estudiante: updated });
+  broadcast(courseChanged ? 'estudiantes:transferred' : 'estudiantes:updated', {
+    mensaje: courseChanged
+      ? `Traslado de curso: ${updated.apellidos} ${updated.nombres} → ${transferResult.targetCurso.grado} "${transferResult.targetCurso.paralelo}" (${transferResult.targetCurso.jornada}) con todo su historial.`
+      : `Datos actualizados: ${updated.apellidos} ${updated.nombres}`,
+  });
+  res.json({ estudiante: updated, traslado: transferResult?.counts || null });
+});
+
+// Cambio dedicado de curso / paralelo / jornada preservando todo el historial (EXCLUSIVO ADMINISTRADOR)
+router.post('/:id/cambiar-curso', requireAuth, requireRoles('ADMINISTRADOR'), async (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  const { nuevo_curso_id } = req.body || {};
+  if (!nuevo_curso_id) {
+    return res.status(400).json({ error: 'Debe seleccionar el curso / paralelo de destino.' });
+  }
+  try {
+    const result = transferStudentCourseAtomic(db, id, Number(nuevo_curso_id));
+    if (!result.moved) {
+      return res.status(400).json({ error: 'El estudiante ya pertenece a ese mismo curso y paralelo.' });
+    }
+    await mirrorStudentTransferToCloud(db, id);
+    const updated = db.prepare('SELECT * FROM estudiantes WHERE id = ?').get(id);
+    broadcast('estudiantes:transferred', {
+      mensaje: `Estudiante trasladado: ${updated.apellidos} ${updated.nombres} → ${result.targetCurso.grado} "${result.targetCurso.paralelo}" (${result.targetCurso.jornada})`,
+    });
+    res.json({
+      ok: true,
+      estudiante: updated,
+      curso_destino: result.targetCurso,
+      historial_trasladado: result.counts,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 // Eliminar estudiante (EXCLUSIVO ADMINISTRADOR, sincronizado con Supabase Cloud)
